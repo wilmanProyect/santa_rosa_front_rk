@@ -3,6 +3,7 @@ import type { Paginated } from '@/shared/types/api.types'
 import type {
   AnimalColor,
   AnimalDetail,
+  NameCheckResponse,
   Pedigree,
   AnimalFilters,
   AnimalPhoto,
@@ -30,6 +31,9 @@ export const animalsApi = {
     http<Paginated<AnimalSummary>>('/animals', { query: { ...filters }, signal }),
 
   get: (id: string) => http<AnimalDetail>(`/animals/${id}`),
+  /** Aviso de nombre repetido dentro de la especie (sin distinguir mayúsculas ni tildes). */
+  nameCheck: (params: { name: string; species: Species; excludeId?: string }, signal?: AbortSignal) =>
+    http<NameCheckResponse>('/animals/name-check', { query: { ...params }, signal }),
   /** Árbol genealógico en una sola consulta (1 a 6 generaciones). */
   pedigree: (id: string, generations: number) =>
     http<Pedigree>(`/animals/${id}/pedigree`, { query: { generations } }),

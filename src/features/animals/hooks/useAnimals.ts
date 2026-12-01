@@ -6,6 +6,7 @@ import type {
   ChangeAnimalStatusRequest,
   ConfirmGeneticCategoryRequest,
   CreateAnimalRequest,
+  Species,
   UpdateAnimalRequest,
 } from '../types/animal.types'
 
@@ -17,6 +18,8 @@ export const animalsKeys = {
   categoryHistory: (id: string) => [...animalsKeys.all, 'detail', id, 'genetic-category'] as const,
   /** Bajo `detail`: se refresca cuando cambia la ficha. */
   pedigree: (id: string, generations: number) => [...animalsKeys.all, 'detail', id, 'pedigree', generations] as const,
+  nameCheck: (name: string, species: string, excludeId?: string) =>
+    [...animalsKeys.all, 'name-check', species, name.toLocaleLowerCase('es'), excludeId ?? ''] as const,
 }
 
 export function useAnimals(filters: AnimalFilters, options: { enabled?: boolean } = {}) {
@@ -25,6 +28,16 @@ export function useAnimals(filters: AnimalFilters, options: { enabled?: boolean 
     queryFn: ({ signal }) => animalsApi.list(filters, signal),
     placeholderData: keepPreviousData,
     enabled: options.enabled,
+  })
+}
+
+/** Aviso de nombre repetido. Solo consulta con nombre y especie. */
+export function useNameCheck(name: string, species: Species | undefined, excludeId?: string) {
+  return useQuery({
+    queryKey: animalsKeys.nameCheck(name, species ?? '', excludeId),
+    queryFn: ({ signal }) => animalsApi.nameCheck({ name, species: species!, excludeId }, signal),
+    enabled: !!name && !!species,
+    staleTime: 30_000,
   })
 }
 

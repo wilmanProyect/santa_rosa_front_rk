@@ -615,3 +615,12 @@ a.pedigree__box:hover {
   border-radius: 50%;
   border: 2px solid var(--chart-series);
 }
+
+/* Aviso de nombre repetido (no impide guardar) */
+.name-duplicate {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+.name-duplicate .muted {
+  font-weight: 400;
+}

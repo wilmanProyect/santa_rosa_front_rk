@@ -19,6 +19,7 @@ import {
   type IconName,
 } from '@/shared/ui'
 import { AnimalFlags, AnimalStatusBadge } from '../components/AnimalBadges'
+import { NameDuplicateBadge } from '../components/NameDuplicate'
 import { AnimalThumb } from '../components/AnimalThumb'
 import { CertificateCard } from '../components/CertificateCard'
 import { ChangeAnimalStatusDialog } from '../components/ChangeAnimalStatusDialog'
@@ -122,6 +123,7 @@ function AnimalDetailView({
               <span className="row" style={{ marginTop: 8, gap: 6 }}>
                 {!animal.isExternal && <AnimalStatusBadge status={animal.status} />}
                 <AnimalFlags isExternal={animal.isExternal} identifierException={animal.identifierException} />
+                <NameDuplicateBadge animals={animal.nameDuplicates ?? []} />
                 <span className="muted small" style={{ fontWeight: 600 }}>
                   {SPECIES_LABELS[animal.species]} · {animal.breed.name} · {SEX_LABELS[animal.sex]}
                   {animal.birthDate && ` · ${formatAge(animal.birthDate)}`}

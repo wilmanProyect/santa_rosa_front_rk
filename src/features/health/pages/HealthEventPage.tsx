@@ -6,6 +6,7 @@ import {
   useAnimal,
   type AnimalSummary,
   type BatchItemError,
+  type ParentRef,
   type Species,
 } from '@/features/animals'
 import { ApiError, getErrorMessage } from '@/shared/api/api-error'
@@ -81,12 +82,34 @@ const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(va
 /** Solo los tipos sanitarios llevan producto, dosis y próxima dosis. */
 const usesProduct = (type: HealthEventType) => HEALTH_EVENT_CATEGORY[type] === 'SANITARY'
 
+/** Un animal (registrar evento) o un lote de dos o más (aplicación masiva). */
+type EventMode = 'single' | 'batch'
+
+const MODE_TEXT: Record<EventMode, { title: string; description: string }> = {
+  single: {
+    title: 'Registrar evento sanitario',
+    description:
+      'Lo que se le aplicó a un animal: uno o varios tipos y productos a la vez (por ejemplo, desparasitación + vitaminas + minerales).',
+  },
+  batch: {
+    title: 'Aplicación masiva',
+    description:
+      'Lo mismo para un lote de dos o más animales: uno o varios tipos y productos. Si un animal tiene un problema, no se guarda ninguno: corrija lo marcado y vuelva a guardar.',
+  },
+}
+
+/** Aplicación masiva: el mismo evento (con uno o varios productos) para dos o más animales. */
+export function HealthBatchPage() {
+  return <HealthEventPage mode="batch" />
+}
+
 /**
- * Evento sanitario con varias aplicaciones (p. ej. desparasitación + vitaminas + minerales)
- * para uno o varios animales. Se guarda un registro por aplicación y por animal, con el
- * mismo `eventId`. Todo o nada.
+ * Evento sanitario con varias aplicaciones (p. ej. desparasitación + vitaminas + minerales).
+ * `single`: un animal (o un evento general, como la limpieza de corral); `batch`: dos o más.
+ * Se guarda un registro por aplicación y por animal, con el mismo `eventId`. Todo o nada.
  */
-export function HealthEventPage() {
+export function HealthEventPage({ mode = 'single' }: { mode?: EventMode }) {
+  const isBatch = mode === 'batch'
   const toast = useToast()
   const goBack = useGoBack(HEALTH_ROUTES.records)
   const [searchParams] = useSearchParams()
@@ -111,10 +134,14 @@ export function HealthEventPage() {
   useEffect(() => {
     if (presetApplied || !preset.data) return
     setPresetApplied(true)
-    setAnimals((current) => (current.some((a) => a.id === preset.data!.id) ? current : [preset.data!, ...current]))
-  }, [preset.data, presetApplied])
+    setAnimals((current) =>
+      !isBatch ? [preset.data!] : current.some((a) => a.id === preset.data!.id) ? current : [preset.data!, ...current],
+    )
+  }, [preset.data, presetApplied, isBatch])
 
-  const checkedTypes = SELECTABLE_EVENT_TYPES.filter((t) => rows.some((r) => r.type === t))
+  const allowCorral = !isBatch && !presetAnimalId
+  const availableTypes = SELECTABLE_EVENT_TYPES.filter((t) => allowCorral || !GENERAL_EVENT_TYPES.includes(t))
+  const checkedTypes = availableTypes.filter((t) => rows.some((r) => r.type === t))
   const isCorral = checkedTypes.includes(CORRAL)
   const speciesSet = new Set(animals.map((a) => a.species))
   const species = speciesSet.size === 1 ? [...speciesSet][0] : undefined
@@ -170,7 +197,10 @@ export function HealthEventPage() {
   function validate(): string | null {
     if (rows.length === 0) return 'Marque al menos un tipo de aplicación.'
     if (rows.length > MAX_APPLICATIONS) return `Hasta ${MAX_APPLICATIONS} aplicaciones por evento.`
-    if (!isCorral && animals.length === 0) return 'Agregue al menos un animal.'
+    if (!isCorral && !isBatch && animals.length === 0) return 'Elija el animal.'
+    if (!isCorral && isBatch && animals.length < 2) {
+      return 'La aplicación masiva es para dos o más animales. Para uno solo use "Registrar evento".'
+    }
     const seen = new Set<string>()
     for (const r of rows) {
       const label = HEALTH_EVENT_LABELS[r.type]
@@ -243,20 +273,26 @@ export function HealthEventPage() {
   }
 
   const categories = (Object.keys(HEALTH_CATEGORY_LABELS) as HealthCategory[]).filter((c) =>
-    SELECTABLE_EVENT_TYPES.some((t) => HEALTH_EVENT_CATEGORY[t] === c),
+    availableTypes.some((t) => HEALTH_EVENT_CATEGORY[t] === c),
   )
   const submitLabel = isCorral
     ? 'Registrar limpieza'
-    : animals.length > 0 && rows.length > 0
-      ? `Registrar (${animals.length} animal(es) × ${rows.length} aplicación(es))`
-      : 'Registrar'
+    : isBatch && animals.length > 0 && rows.length > 0
+      ? `Registrar para ${animals.length} animales (${rows.length} aplicación(es))`
+      : rows.length > 1
+        ? `Registrar ${rows.length} aplicaciones`
+        : 'Registrar'
+  const single = animals[0] ?? null
+  const singleRef: ParentRef | null = single
+    ? { id: single.id, earTag: single.earTag, name: single.name, isExternal: single.isExternal }
+    : null
 
   return (
     <form onSubmit={handleSubmit}>
       <PageHeader
         eyebrow={<BackLink to={HEALTH_ROUTES.records}>Registro sanitario</BackLink>}
-        title="Registrar evento sanitario"
-        description="Varias aplicaciones a la vez (por ejemplo, desparasitación + vitaminas + minerales) para uno o varios animales. Si algo falla, no se guarda nada."
+        title={MODE_TEXT[mode].title}
+        description={MODE_TEXT[mode].description}
         actions={
           <Button type="submit" icon="check" loading={create.isPending}>
             {submitLabel}
@@ -268,7 +304,7 @@ export function HealthEventPage() {
         {done && (
           <Alert tone="info">
             Se registró el evento ({done.types}): {done.records} registro(s)
-            {done.animals > 0 && <> para {done.animals} animal(es)</>}.
+            {done.animals > 1 && <> para {done.animals} animales</>}.
           </Alert>
         )}
         {(error || create.isError) && <Alert tone="error">{error ?? getErrorMessage(create.error)}</Alert>}
@@ -322,7 +358,10 @@ export function HealthEventPage() {
           <header className="card__header">
             <div>
               <h2>Qué se aplicó</h2>
-              <p>Marque uno o varios tipos. Vitaminas y minerales van por separado.</p>
+              <p>
+                Marque uno o varios tipos. En cada uno puede cargar varios productos con "Agregar otro
+                producto" (hasta {MAX_APPLICATIONS} en total). Vitaminas y minerales van por separado.
+              </p>
             </div>
           </header>
           <div className="card__body stack">
@@ -330,7 +369,7 @@ export function HealthEventPage() {
               {categories.map((c) => (
                 <fieldset key={c} className="health-event__group">
                   <legend>{HEALTH_CATEGORY_LABELS[c]}</legend>
-                  {SELECTABLE_EVENT_TYPES.filter((t) => HEALTH_EVENT_CATEGORY[t] === c).map((t) => (
+                  {availableTypes.filter((t) => HEALTH_EVENT_CATEGORY[t] === c).map((t) => (
                     <label key={t} className="checkbox">
                       <input type="checkbox" checked={checkedTypes.includes(t)} onChange={() => toggleType(t)} />
                       <span>{HEALTH_EVENT_LABELS[t]}</span>
@@ -345,20 +384,7 @@ export function HealthEventPage() {
 
             {checkedTypes.map((type) => (
               <div key={type} className="health-event__type">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <h3 className="form-section-title m-0">{HEALTH_EVENT_LABELS[type]}</h3>
-                  {usesProduct(type) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon="plus"
-                      disabled={rows.length >= MAX_APPLICATIONS}
-                      onClick={() => addRow(type)}
-                    >
-                      Agregar producto
-                    </Button>
-                  )}
-                </div>
+                <h3 className="form-section-title m-0">{HEALTH_EVENT_LABELS[type]}</h3>
                 {rows
                   .filter((r) => r.type === type)
                   .map((row, index, sameType) => (
@@ -375,18 +401,74 @@ export function HealthEventPage() {
                       onRemove={() => setRows((c) => c.filter((r) => r.key !== row.key))}
                     />
                   ))}
+                {usesProduct(type) && (
+                  <div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="plus"
+                      disabled={rows.length >= MAX_APPLICATIONS}
+                      title={rows.length >= MAX_APPLICATIONS ? `Hasta ${MAX_APPLICATIONS} aplicaciones por evento` : undefined}
+                      onClick={() => addRow(type)}
+                    >
+                      Agregar otro producto de {HEALTH_EVENT_LABELS[type].toLowerCase()}
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </section>
 
-        {!isCorral && (
+        {!isCorral && !isBatch && (
+          <section className="card">
+            <header className="card__header">
+              <h2>Animal</h2>
+            </header>
+            <div className="card__body stack">
+              {presetAnimalId ? (
+                single ? (
+                  <p className="m-0">
+                    <strong>{animalLabel(single)}</strong>
+                    <span className="muted small">
+                      {' '}
+                      · {SPECIES_SHORT[single.species]} · {single.breed.name}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="m-0 muted">Cargando el animal…</p>
+                )
+              ) : (
+                <div style={{ maxWidth: 480 }}>
+                  <AnimalPicker
+                    label="Animal"
+                    species=""
+                    anySpecies
+                    status="ALIVE"
+                    hint="Para dos o más animales use Aplicación masiva."
+                    value={singleRef}
+                    onChange={(_ref, animal) => {
+                      setDone(null)
+                      setAnimals(animal ? [animal] : [])
+                    }}
+                  />
+                </div>
+              )}
+              {single && itemErrors.get(single.id) && (
+                <Alert tone="error">{itemErrors.get(single.id)}</Alert>
+              )}
+            </div>
+          </section>
+        )}
+
+        {!isCorral && isBatch && (
           <section className="card">
             <header className="card__header">
               <div>
                 <h2>Animales</h2>
                 <p>
-                  {animals.length} de hasta {MAX_ANIMALS}. Cada animal recibe todas las aplicaciones.
+                  {animals.length} de hasta {MAX_ANIMALS} (mínimo 2). Cada animal recibe todas las
+                  aplicaciones.
                 </p>
               </div>
             </header>

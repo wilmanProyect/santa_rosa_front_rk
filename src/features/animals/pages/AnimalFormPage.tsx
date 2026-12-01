@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { DuplicateIdentifierAlert, ExceptionReasonDialog } from '../components/DuplicateIdentifier'
+import { NameDuplicateMessage, useNameDuplicateCheck } from '../components/NameDuplicate'
 import { ParentPicker } from '../components/ParentPicker'
 import { QuickColorDialog, QuickExternalParentDialog } from '../components/QuickCreateDialogs'
 import { useAnimal, useCreateAnimal, useUpdateAnimal } from '../hooks/useAnimals'
@@ -82,6 +83,8 @@ function AnimalForm({ animal, isExternal }: { animal: AnimalDetail | null; isExt
 
   const [initial] = useState<AnimalFormValues>(() => (animal ? toFormValues(animal) : EMPTY_ANIMAL_FORM))
   const [values, setValues] = useState<AnimalFormValues>(initial)
+  // Aviso de nombre repetido en la especie (no impide guardar).
+  const nameDuplicate = useNameDuplicateCheck(values.name, values.species, animal?.id)
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<DuplicateIdentifierBody | null>(null)
   // Motivo pedido para registrar un caso especial: por identificador repetido o por falta de arete.
@@ -214,7 +217,18 @@ function AnimalForm({ animal, isExternal }: { animal: AnimalDetail | null; isExt
                 onChange={text('earTag', upper)}
                 autoFocus={!animal}
               />
-              <TextField label="Nombre" maxLength={100} value={values.name} onChange={text('name')} />
+              <div className="stack stack--sm">
+                <TextField
+                  label="Nombre"
+                  maxLength={100}
+                  className={nameDuplicate ? 'field--invalid' : undefined}
+                  value={values.name}
+                  onChange={text('name')}
+                />
+                {nameDuplicate && (
+                  <NameDuplicateMessage message={nameDuplicate.message} animals={nameDuplicate.animals} />
+                )}
+              </div>
               <SelectField
                 label="Especie"
                 required

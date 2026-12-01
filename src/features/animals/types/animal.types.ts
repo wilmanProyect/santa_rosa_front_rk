@@ -137,7 +137,27 @@ export interface WithdrawalInfo {
   appliedAt: string
 }
 
+/** Otro animal de la especie con el mismo nombre (aviso, no impide guardar). */
+export interface NameDuplicate {
+  id: string
+  earTag: string | null
+  name: string
+  isExternal: boolean
+  status: AnimalStatus
+}
+
+/** GET /animals/name-check */
+export interface NameCheckResponse {
+  duplicated: boolean
+  /** null si no se repite. */
+  message: string | null
+  /** Hasta 20. */
+  animals: NameDuplicate[]
+}
+
 export interface AnimalDetail extends AnimalSummary, AuditFields {
+  /** Otros animales de la especie con el mismo nombre ([] si no hay). */
+  nameDuplicates: NameDuplicate[]
   absidCertificateCode: string | null
   certificateFile: CertificateFile | null
   externalRegistry: string | null

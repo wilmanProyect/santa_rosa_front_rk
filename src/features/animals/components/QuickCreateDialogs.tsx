@@ -5,6 +5,7 @@ import { Alert, Button, Dialog, SelectField, TextField, useToast } from '@/share
 import { useCreateAnimal } from '../hooks/useAnimals'
 import { useBreeds, useSaveColor } from '../hooks/useCatalogs'
 import { SPECIES_LABELS, type AnimalColor, type ParentRef, type Sex, type Species } from '../types/animal.types'
+import { NameDuplicateMessage, useNameDuplicateCheck } from './NameDuplicate'
 
 const upper = (value: string) => value.toUpperCase()
 
@@ -77,6 +78,7 @@ function QuickExternalForm({
     sourceFarm: '',
   })
   const [error, setError] = useState<string | null>(null)
+  const nameDuplicate = useNameDuplicateCheck(values.name, species)
   const set = (key: keyof typeof values, transform = (v: string) => v) =>
     (e: { target: { value: string } }) =>
       setValues((v) => ({ ...v, [key]: transform(e.target.value) }))
@@ -117,7 +119,16 @@ function QuickExternalForm({
         )}
         <div className="grid-2">
           <TextField label="Arete" maxLength={30} value={values.earTag} onChange={set('earTag', upper)} />
-          <TextField label="Nombre" maxLength={100} value={values.name} onChange={set('name')} />
+          <div className="stack stack--sm">
+            <TextField
+              label="Nombre"
+              maxLength={100}
+              className={nameDuplicate ? 'field--invalid' : undefined}
+              value={values.name}
+              onChange={set('name')}
+            />
+            {nameDuplicate && <NameDuplicateMessage message={nameDuplicate.message} animals={nameDuplicate.animals} />}
+          </div>
           <SelectField label="Raza" required value={values.breedId} onChange={set('breedId')}>
             <option value="" disabled>
               Seleccione una raza
