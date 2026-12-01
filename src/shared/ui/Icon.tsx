@@ -155,6 +155,12 @@ const ICONS = {
     </>
   ),
   /** Balanza (pesaje). */
+  syringe: (
+    <>
+      <path d="m18 2 4 4M17 7l3-3M19 9 8.7 19.3a2.4 2.4 0 0 1-3.4 0l-.6-.6a2.4 2.4 0 0 1 0-3.4L15 5" />
+      <path d="m9 11 4 4M5 19l-3 3M14 4l6 6" />
+    </>
+  ),
   scale: (
     <>
       <path d="M12 3v18M7 21h10M5 7h14" />

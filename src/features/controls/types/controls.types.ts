@@ -100,6 +100,15 @@ export interface ControlsSummary {
   today: string
   /** Solo los controles que el usuario puede ver. */
   controls: Partial<Record<ControlType, ControlCounts>>
+  /** Solo con health:write. null si no hay fecha programada. */
+  generalVaccination?: GeneralVaccinationSummary | null
+}
+
+export interface GeneralVaccinationSummary {
+  date: string
+  /** 0 = hoy. */
+  daysLeft: number
+  intervalMonths: number
 }
 
 export interface JustifyControlsRequest {

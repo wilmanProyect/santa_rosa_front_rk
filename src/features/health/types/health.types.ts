@@ -115,6 +115,9 @@ export type HealthEventType =
   | 'VACCINATION'
   | 'INTERNAL_DEWORMING'
   | 'EXTERNAL_DEWORMING'
+  | 'VITAMINS'
+  | 'MINERALS'
+  /** Solo registros antiguos: no se ofrece en los formularios (las altas lo rechazan). */
   | 'VITAMINS_MINERALS'
   | 'TREATMENT'
   | 'DIAGNOSIS'
@@ -127,6 +130,8 @@ export const HEALTH_EVENT_LABELS: Record<HealthEventType, string> = {
   VACCINATION: 'Vacunación',
   INTERNAL_DEWORMING: 'Desparasitación interna',
   EXTERNAL_DEWORMING: 'Baño / desparasitación externa',
+  VITAMINS: 'Vitaminas',
+  MINERALS: 'Minerales',
   VITAMINS_MINERALS: 'Vitaminas y minerales',
   TREATMENT: 'Tratamiento',
   DIAGNOSIS: 'Diagnóstico o examen',
@@ -141,6 +146,8 @@ export const HEALTH_EVENT_CATEGORY: Record<HealthEventType, HealthCategory> = {
   VACCINATION: 'SANITARY',
   INTERNAL_DEWORMING: 'SANITARY',
   EXTERNAL_DEWORMING: 'SANITARY',
+  VITAMINS: 'SANITARY',
+  MINERALS: 'SANITARY',
   VITAMINS_MINERALS: 'SANITARY',
   TREATMENT: 'SANITARY',
   DIAGNOSIS: 'SANITARY',
@@ -153,10 +160,23 @@ export const HEALTH_EVENT_CATEGORY: Record<HealthEventType, HealthCategory> = {
 /** Eventos generales: no llevan animal. */
 export const GENERAL_EVENT_TYPES: HealthEventType[] = ['CORRAL_CLEANING']
 
+/**
+ * Tipos antiguos: se muestran en el historial, pero no se ofrecen en los formularios.
+ * Al corregir un registro antiguo se conserva su tipo.
+ */
+export const LEGACY_EVENT_TYPES: HealthEventType[] = ['VITAMINS_MINERALS']
+
+/** Tipos que se pueden elegir al registrar (sin los antiguos). */
+export const SELECTABLE_EVENT_TYPES = (Object.keys(HEALTH_EVENT_LABELS) as HealthEventType[]).filter(
+  (t) => !LEGACY_EVENT_TYPES.includes(t),
+)
+
 export interface HealthRecord extends AuditFields {
   id: string
   /** null en eventos generales (instalaciones). */
   animalId: string | null
+  /** Aplicaciones registradas juntas (POST /health-records/events); null si se cargó sola. */
+  eventId: string | null
   category: HealthCategory
   type: HealthEventType
   appliedAt: string
@@ -180,6 +200,8 @@ export interface HealthRecord extends AuditFields {
 
 export interface HealthRecordFilters extends PaginationParams {
   animalId?: string
+  /** Todas las aplicaciones de un evento. */
+  eventId?: string
   general?: boolean
   type?: HealthEventType
   category?: HealthCategory
@@ -213,6 +235,38 @@ export interface CreateHealthRecordRequest extends HealthRecordFields {
 
 export interface BatchHealthRecordRequest extends HealthRecordFields {
   items: { animalId: string; doseQuantity?: number; notes?: string }[]
+}
+
+/** Una aplicación de un evento: tipo y, como mucho, un producto. */
+export interface HealthEventApplication {
+  type: HealthEventType
+  productId?: string
+  productBatch?: string
+  doseQuantity?: number
+  doseUnit?: DoseUnit
+  route?: AdministrationRoute
+  targetCondition?: string
+  nextDoseAt?: string
+  cost?: number
+  notes?: string
+}
+
+/** POST /health-records/events: un registro por aplicación y por animal, todo o nada. */
+export interface CreateHealthEventRequest {
+  appliedAt: string
+  isDateEstimated?: boolean
+  /** 1 a 500. Vacío solo en la limpieza de corral. */
+  animalIds: string[]
+  /** 1 a 10. */
+  applications: HealthEventApplication[]
+  appliedBy?: string
+  location?: string
+  notes?: string
+}
+
+export interface CreateHealthEventResponse {
+  eventId: string
+  records: HealthRecord[]
 }
 
 /** PATCH: solo lo modificado; `null` vacía los opcionales. El animal no se cambia. */

@@ -11,6 +11,7 @@ import { AUDIT_ROUTES, AuditPage } from '@/features/audit'
 import { BackupsPage, BACKUPS_ROUTES } from '@/features/backups'
 import {
   HealthBatchPage,
+  HealthEventPage,
   HealthRecordsPage,
   HEALTH_ROUTES,
   VeterinaryProductsPage,
@@ -97,7 +98,10 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequirePermission permissions={[PERMISSIONS.HEALTH_WRITE]} />,
-            children: [{ path: HEALTH_ROUTES.batch, element: <HealthBatchPage /> }],
+            children: [
+              { path: HEALTH_ROUTES.batch, element: <HealthBatchPage /> },
+              { path: HEALTH_ROUTES.event, element: <HealthEventPage /> },
+            ],
           },
           {
             element: <RequirePermission permissions={[PERMISSIONS.REPRODUCTION_WRITE]} />,

@@ -9,7 +9,13 @@ import {
 } from '../hooks/useNotifications'
 import type { NotificationSettings, UpdateNotificationSettingsRequest } from '../types/notifications.types'
 
-type NumericKey = 'weighingIntervalMonths' | 'healthIntervalMonths' | 'weaningAgeMonths' | 'upcomingDays' | 'runHour'
+type NumericKey =
+  | 'weighingIntervalMonths'
+  | 'healthIntervalMonths'
+  | 'weaningAgeMonths'
+  | 'upcomingDays'
+  | 'runHour'
+  | 'generalVaccinationIntervalMonths'
 
 /** Rangos de la API (`PATCH /notification-settings`). */
 const NUMERIC_FIELDS: { key: Exclude<NumericKey, 'runHour'>; label: string; min: number; max: number; unit: string; hint?: string }[] = [
@@ -74,6 +80,8 @@ function SettingsForm({ settings }: { settings: NotificationSettings }) {
     upcomingDays: String(settings.upcomingDays),
     runHour: String(settings.runHour),
     weaningTrackingFrom: settings.weaningTrackingFrom,
+    generalVaccinationDate: settings.generalVaccinationDate ?? '',
+    generalVaccinationIntervalMonths: String(settings.generalVaccinationIntervalMonths),
   }))
 
   const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
@@ -81,11 +89,22 @@ function SettingsForm({ settings }: { settings: NotificationSettings }) {
 
   function buildBody(): UpdateNotificationSettingsRequest {
     const body: UpdateNotificationSettingsRequest = {}
-    for (const key of ['weighingIntervalMonths', 'healthIntervalMonths', 'weaningAgeMonths', 'upcomingDays', 'runHour'] as const) {
+    for (const key of [
+      'weighingIntervalMonths',
+      'healthIntervalMonths',
+      'weaningAgeMonths',
+      'upcomingDays',
+      'runHour',
+      'generalVaccinationIntervalMonths',
+    ] as const) {
       const n = Number(values[key])
       if (n !== settings[key]) body[key] = n
     }
     if (values.weaningTrackingFrom !== settings.weaningTrackingFrom) body.weaningTrackingFrom = values.weaningTrackingFrom
+    // Vacía = sin programar (null).
+    if (values.generalVaccinationDate !== (settings.generalVaccinationDate ?? '')) {
+      body.generalVaccinationDate = values.generalVaccinationDate || null
+    }
     return body
   }
 
@@ -136,6 +155,56 @@ function SettingsForm({ settings }: { settings: NotificationSettings }) {
             </option>
           ))}
         </SelectField>
+      </div>
+
+      <h3 className="form-section-title">Vacunación general</h3>
+      <p className="m-0 muted small">
+        Una fecha aproximada para vacunar a todos los animales, que se repite sola. Es independiente
+        del control sanitario de cada animal.
+      </p>
+      <div className="grid-2">
+        <div className="stack stack--sm">
+          <TextField
+            label="Vacunación general"
+            type="date"
+            hint="Se avisa a 30, 7 y 1 días, y el mismo día. Vacía = sin programar."
+            value={values.generalVaccinationDate}
+            onChange={set('generalVaccinationDate')}
+          />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {settings.nextGeneralVaccinationDate ? (
+              <span className="small">
+                Próxima: <strong>{formatDate(settings.nextGeneralVaccinationDate)}</strong>
+                {settings.generalVaccinationDate &&
+                  settings.nextGeneralVaccinationDate !== settings.generalVaccinationDate &&
+                  ' (la fecha guardada ya pasó: es la siguiente de la serie)'}
+              </span>
+            ) : (
+              <span className="muted small">Sin programar.</span>
+            )}
+            {values.generalVaccinationDate && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setValues((v) => ({ ...v, generalVaccinationDate: '' }))}
+              >
+                Quitar fecha
+              </button>
+            )}
+          </div>
+        </div>
+        <TextField
+          label="Repetir la vacunación general cada (meses)"
+          type="number"
+          inputMode="numeric"
+          required
+          min={1}
+          max={36}
+          step={1}
+          hint="12 = una vez al año. Cuando pasa la fecha, la próxima se calcula sola. De 1 a 36."
+          value={values.generalVaccinationIntervalMonths}
+          onChange={set('generalVaccinationIntervalMonths')}
+        />
       </div>
 
       <Alert tone="info">

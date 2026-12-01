@@ -2,6 +2,8 @@ import { http } from '@/shared/api/http-client'
 import type { Paginated } from '@/shared/types/api.types'
 import type {
   BatchHealthRecordRequest,
+  CreateHealthEventRequest,
+  CreateHealthEventResponse,
   CreateHealthRecordRequest,
   HealthRecord,
   HealthRecordFilters,
@@ -30,6 +32,9 @@ export const healthRecordsApi = {
   /** Aplicación masiva: todo o nada. */
   batch: (body: BatchHealthRecordRequest) =>
     http<HealthRecord[]>('/health-records/batch', { method: 'POST', body }),
+  /** Evento con varias aplicaciones (tipos y productos) para uno o varios animales. Todo o nada. */
+  createEvent: (body: CreateHealthEventRequest) =>
+    http<CreateHealthEventResponse>('/health-records/events', { method: 'POST', body }),
   update: (id: string, body: UpdateHealthRecordRequest) =>
     http<HealthRecord>(`/health-records/${id}`, { method: 'PATCH', body }),
   remove: (id: string) => http<void>(`/health-records/${id}`, { method: 'DELETE' }),

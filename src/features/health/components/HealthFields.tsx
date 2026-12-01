@@ -8,6 +8,7 @@ import {
   HEALTH_CATEGORY_LABELS,
   HEALTH_EVENT_CATEGORY,
   HEALTH_EVENT_LABELS,
+  LEGACY_EVENT_TYPES,
   ROUTE_LABELS,
   type AdministrationRoute,
   type DoseUnit,
@@ -53,7 +54,10 @@ export function HealthFields({
   )
 
   const types = (Object.keys(HEALTH_EVENT_LABELS) as HealthEventType[]).filter(
-    (t) => !animalEventsOnly || !GENERAL_EVENT_TYPES.includes(t),
+    (t) =>
+      (!animalEventsOnly || !GENERAL_EVENT_TYPES.includes(t)) &&
+      // Los tipos antiguos solo aparecen si es el del registro que se está corrigiendo.
+      (!LEGACY_EVENT_TYPES.includes(t) || t === values.type),
   )
   const categories = (Object.keys(HEALTH_CATEGORY_LABELS) as HealthCategory[]).filter((c) =>
     types.some((t) => HEALTH_EVENT_CATEGORY[t] === c),

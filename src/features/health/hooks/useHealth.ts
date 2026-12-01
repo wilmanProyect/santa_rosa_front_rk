@@ -3,6 +3,7 @@ import { animalsKeys } from '@/features/animals'
 import { healthRecordsApi, productsApi, remindersApi } from '../api/health.api'
 import type {
   BatchHealthRecordRequest,
+  CreateHealthEventRequest,
   CreateHealthRecordRequest,
   HealthRecordFilters,
   ProductFilters,
@@ -91,6 +92,14 @@ export function useBatchHealthRecords() {
   return useMutation({
     mutationFn: (body: BatchHealthRecordRequest) => healthRecordsApi.batch(body),
     onSuccess: (_data, body) => invalidate(body.items.map((i) => i.animalId)),
+  })
+}
+
+export function useCreateHealthEvent() {
+  const invalidate = useInvalidateHealth()
+  return useMutation({
+    mutationFn: (body: CreateHealthEventRequest) => healthRecordsApi.createEvent(body),
+    onSuccess: (_data, body) => invalidate(body.animalIds),
   })
 }
 

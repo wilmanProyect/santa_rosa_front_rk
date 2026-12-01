@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { animalLabel, type AnimalDetail } from '@/features/animals'
 import { Can } from '@/features/auth'
 import { PERMISSIONS } from '@/shared/config/permissions'
 import { Button } from '@/shared/ui'
-import { HealthRecordDialog, type HealthAnimalContext } from './HealthRecordDialog'
+import { HEALTH_ROUTES } from '../routes'
+import type { HealthAnimalContext } from './HealthRecordDialog'
 import { HealthRecordsTable } from './HealthRecordsTable'
 
 /** Pestaña "Sanidad" de la ficha del animal: su historial sanitario y de manejo. */
 export function AnimalHealthPanel({ animal }: { animal: AnimalDetail }) {
-  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
   const context: HealthAnimalContext = {
     id: animal.id,
     label: animalLabel(animal),
@@ -22,14 +23,13 @@ export function AnimalHealthPanel({ animal }: { animal: AnimalDetail }) {
         <p className="m-0 muted">Historial sanitario y de manejo del animal.</p>
         {animal.status === 'ALIVE' && (
           <Can permissions={[PERMISSIONS.HEALTH_WRITE]}>
-            <Button icon="plus" onClick={() => setCreating(true)}>
+            <Button icon="plus" onClick={() => navigate(HEALTH_ROUTES.eventFor(animal.id))}>
               Registrar evento
             </Button>
           </Can>
         )}
       </div>
       <HealthRecordsTable animal={context} />
-      <HealthRecordDialog open={creating} animal={context} onClose={() => setCreating(false)} />
     </section>
   )
 }

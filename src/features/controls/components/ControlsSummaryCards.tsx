@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { formatDate } from '@/shared/lib/format'
 import { Badge, Icon, type IconName } from '@/shared/ui'
 import { useControlsSummary } from '../hooks/useControls'
 import { CONTROLS_ROUTES } from '../routes'
@@ -15,7 +16,8 @@ const ICONS: Record<ControlType, IconName> = {
 export function ControlsSummaryCards() {
   const { data } = useControlsSummary()
   const types = CONTROL_TYPES.filter((t) => data?.controls[t])
-  if (!data || types.length === 0) return null
+  const vaccination = data?.generalVaccination ?? null
+  if (!data || (types.length === 0 && !vaccination)) return null
 
   return (
     <section aria-label="Controles pendientes">
@@ -46,6 +48,27 @@ export function ControlsSummaryCards() {
             </li>
           )
         })}
+        {vaccination && (
+          <li>
+            <div className="controls-summary__card">
+              <span className="row" style={{ gap: 8 }}>
+                <Icon name="syringe" size={18} />
+                <strong>Vacunación general</strong>
+              </span>
+              <span className="controls-summary__counts">
+                <Badge tone={vaccination.daysLeft === 0 ? 'warning' : vaccination.daysLeft <= 7 ? 'info' : 'neutral'}>
+                  {formatDate(vaccination.date)}{' '}
+                  {vaccination.daysLeft === 0
+                    ? '(hoy)'
+                    : `(en ${vaccination.daysLeft} ${vaccination.daysLeft === 1 ? 'día' : 'días'})`}
+                </Badge>
+              </span>
+              <span className="muted small">
+                Se repite cada {vaccination.intervalMonths} {vaccination.intervalMonths === 1 ? 'mes' : 'meses'}.
+              </span>
+            </div>
+          </li>
+        )}
       </ul>
     </section>
   )

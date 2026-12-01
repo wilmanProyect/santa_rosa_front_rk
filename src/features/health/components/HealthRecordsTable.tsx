@@ -18,6 +18,7 @@ import {
   type HealthRecord,
 } from '../types/health.types'
 import { HealthRecordDialog, type HealthAnimalContext } from './HealthRecordDialog'
+import '../pages/health.css'
 
 const PAGE_SIZE = 20
 
@@ -40,22 +41,28 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
   const [page, setPage] = useState(1)
   const debouncedCondition = useDebouncedValue(condition, 300)
   const [editing, setEditing] = useState<HealthRecord | null>(null)
+  /** Evento abierto ("Ver evento"): sus aplicaciones una por una, para corregirlas. */
+  const [eventId, setEventId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<HealthRecord | null>(null)
 
   const { data: products } = useProducts()
   const remove = useDeleteHealthRecord()
-  const { data, isPending, isError, error, isFetching } = useHealthRecords({
-    animalId: animal?.id,
-    general: !animal && scope === 'general' ? true : undefined,
-    category: category || undefined,
-    type: type || undefined,
-    productId: productId || undefined,
-    targetCondition: debouncedCondition || undefined,
-    from: from || undefined,
-    to: to || undefined,
-    page,
-    limit: PAGE_SIZE,
-  })
+  const { data, isPending, isError, error, isFetching } = useHealthRecords(
+    eventId
+      ? { eventId, animalId: animal?.id, page, limit: PAGE_SIZE }
+      : {
+          animalId: animal?.id,
+          general: !animal && scope === 'general' ? true : undefined,
+          category: category || undefined,
+          type: type || undefined,
+          productId: productId || undefined,
+          targetCondition: debouncedCondition || undefined,
+          from: from || undefined,
+          to: to || undefined,
+          page,
+          limit: PAGE_SIZE,
+        },
+  )
   const canWrite = can(PERMISSIONS.HEALTH_WRITE)
   const today = todayIso()
 
@@ -71,8 +78,31 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
     (t) => !animal || t !== 'CORRAL_CLEANING',
   )
 
+  function openEvent(id: string) {
+    setEventId(id)
+    setPage(1)
+  }
+
+  function closeEvent() {
+    setEventId(null)
+    setPage(1)
+  }
+
+  // Las aplicaciones de un mismo evento (y animal) se muestran como una sola fila.
+  const groups = eventId ? (data?.items ?? []).map((r) => [r]) : groupByEvent(data?.items ?? [])
+
   return (
     <>
+      {eventId ? (
+        <Alert tone="info">
+          <div className="row" style={{ justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: 10 }}>
+            <span>Aplicaciones del evento, una por una: se corrigen o eliminan por separado.</span>
+            <button type="button" className="link-button" onClick={closeEvent}>
+              Volver al historial
+            </button>
+          </div>
+        </Alert>
+      ) : (
       <div className="toolbar">
         {!animal && (
           <SelectField
@@ -163,6 +193,7 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
           </label>
         </div>
       </div>
+      )}
 
       {isPending && <Spinner />}
       {isError && <Alert tone="error">{getErrorMessage(error)}</Alert>}
@@ -197,7 +228,20 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
                     </td>
                   </tr>
                 )}
-                {data.items.map((r) => {
+                {groups.map((group) => {
+                  if (group.length > 1) {
+                    return (
+                      <EventGroupRow
+                        key={`event-${group[0].eventId}-${group[0].animalId ?? 'general'}`}
+                        group={group}
+                        showAnimal={!animal}
+                        canWrite={canWrite}
+                        today={today}
+                        onOpen={() => openEvent(group[0].eventId!)}
+                      />
+                    )
+                  }
+                  const r = group[0]
                   const inWithdrawal = r.meatWithdrawalEndsOn !== null && r.meatWithdrawalEndsOn > today
                   return (
                     <tr key={r.id}>
@@ -211,6 +255,11 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
                           {[r.targetCondition, r.appliedBy].filter(Boolean).join(' · ') ||
                             HEALTH_CATEGORY_LABELS[r.category]}
                         </div>
+                        {r.eventId && !eventId && (
+                          <button type="button" className="link-button small" onClick={() => openEvent(r.eventId!)}>
+                            Ver evento completo
+                          </button>
+                        )}
                       </td>
                       {!animal && (
                         <td>
@@ -307,6 +356,104 @@ export function HealthRecordsTable({ animal }: HealthRecordsTableProps) {
         }
       />
     </>
+  )
+}
+
+/**
+ * Agrupa las aplicaciones de un mismo evento y animal (mismo `eventId`), en el orden en
+ * que aparece la primera. Los registros sueltos quedan solos.
+ */
+function groupByEvent(items: HealthRecord[]): HealthRecord[][] {
+  const groups = new Map<string, HealthRecord[]>()
+  for (const r of items) {
+    const key = r.eventId ? `${r.eventId}:${r.animalId ?? ''}` : `record:${r.id}`
+    const group = groups.get(key)
+    if (group) group.push(r)
+    else groups.set(key, [r])
+  }
+  return [...groups.values()]
+}
+
+/** Dosis y vía de una aplicación: "2 ml · Subcutánea". */
+function doseText(r: HealthRecord): string {
+  return [
+    r.doseQuantity != null ? `${r.doseQuantity.toLocaleString('es-BO')} ${r.doseUnit ? DOSE_UNIT_LABELS[r.doseUnit] : ''}`.trim() : null,
+    r.route ? ROUTE_LABELS[r.route] : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Un evento con varias aplicaciones, en una sola fila ("Desparasitación + Vitaminas"). */
+function EventGroupRow({
+  group,
+  showAnimal,
+  canWrite,
+  today,
+  onOpen,
+}: {
+  group: HealthRecord[]
+  showAnimal: boolean
+  canWrite: boolean
+  today: string
+  onOpen(): void
+}) {
+  const first = group[0]
+  const types = [...new Set(group.map((r) => r.type))].map((t) => HEALTH_EVENT_LABELS[t]).join(' + ')
+  // El retiro del evento es el más largo de sus productos; la próxima dosis, la más cercana.
+  const withdrawal = group.map((r) => r.meatWithdrawalEndsOn).filter((d): d is string => !!d).sort().pop() ?? null
+  const nextDose = group.map((r) => r.nextDoseAt).filter((d): d is string => !!d).sort()[0] ?? null
+  const inWithdrawal = withdrawal !== null && withdrawal > today
+
+  return (
+    <tr>
+      <td className="nowrap">
+        {formatDate(first.appliedAt)}
+        {first.isDateEstimated && <div className="muted small">aproximada</div>}
+      </td>
+      <td>
+        <strong>{types}</strong>
+        <div className="muted small">
+          {[first.appliedBy, `${group.length} aplicaciones`].filter(Boolean).join(' · ')}
+        </div>
+        <button type="button" className="link-button small" onClick={onOpen}>
+          Ver evento completo
+        </button>
+      </td>
+      {showAnimal && (
+        <td>
+          {first.animalId ? <AnimalRef id={first.animalId} /> : <Badge tone="neutral">General</Badge>}
+          {first.location && <div className="muted small">{first.location}</div>}
+        </td>
+      )}
+      <td className="small">
+        <ul className="health-applications">
+          {group.map((r) => (
+            <li key={r.id}>
+              <span className="muted">{HEALTH_EVENT_LABELS[r.type]}:</span> {r.product?.name ?? 'sin producto'}
+              {doseText(r) && <span className="muted"> · {doseText(r)}</span>}
+            </li>
+          ))}
+        </ul>
+      </td>
+      <td className="nowrap">
+        {withdrawal ? (
+          <Badge tone={inWithdrawal ? 'danger' : 'neutral'}>
+            {inWithdrawal ? 'Hasta' : 'Cumplido'} {formatDate(withdrawal)}
+          </Badge>
+        ) : (
+          <span className="muted">—</span>
+        )}
+      </td>
+      <td className="nowrap">{nextDose ? formatDate(nextDose) : '—'}</td>
+      {canWrite && (
+        <td className="table__actions">
+          <button type="button" className="icon-btn" title="Corregir sus aplicaciones" aria-label={`Corregir el evento ${types} del ${formatDate(first.appliedAt)}`} onClick={onOpen}>
+            <Icon name="edit" />
+          </button>
+        </td>
+      )}
+    </tr>
   )
 }
 

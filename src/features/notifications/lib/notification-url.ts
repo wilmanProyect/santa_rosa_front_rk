@@ -16,4 +16,5 @@ export const NOTIFICATION_ICONS: Record<NotificationType, IconName> = {
   WEANING_DUE: 'baby',
   WEIGHING_DUE: 'scale',
   HEALTH_DUE: 'shield',
+  GENERAL_VACCINATION: 'syringe',
 }

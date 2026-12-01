@@ -1,7 +1,13 @@
 import type { ControlCounts, ControlType } from '@/features/controls'
 import type { PaginationParams } from '@/shared/types/api.types'
 
-export type NotificationType = 'BIRTH_UPCOMING' | 'WEANING_DUE' | 'WEIGHING_DUE' | 'HEALTH_DUE'
+export type NotificationType =
+  | 'BIRTH_UPCOMING'
+  | 'WEANING_DUE'
+  | 'WEIGHING_DUE'
+  | 'HEALTH_DUE'
+  /** Vacunación general a 30, 7 y 1 días, y el mismo día. No lleva a ninguna pantalla. */
+  | 'GENERAL_VACCINATION'
 
 export interface NotificationTarget {
   type: 'BREEDING_SERVICE' | 'CONTROLS'
@@ -38,6 +44,12 @@ export interface NotificationSettings {
   upcomingDays: number
   /** 0–23, hora de la cabaña. */
   runHour: number
+  /** Fecha aproximada de la vacunación general de todos los animales. null = sin programar. */
+  generalVaccinationDate: string | null
+  /** 1–36. Meses entre vacunaciones generales (12 = una vez al año). */
+  generalVaccinationIntervalMonths: number
+  /** Solo lectura: la programada o, si ya pasó, la siguiente de la serie. */
+  nextGeneralVaccinationDate: string | null
   lastRunOn: string | null
   updatedAt: string
   updatedBy: string | null
@@ -46,7 +58,14 @@ export interface NotificationSettings {
 export type UpdateNotificationSettingsRequest = Partial<
   Pick<
     NotificationSettings,
-    'weighingIntervalMonths' | 'healthIntervalMonths' | 'weaningAgeMonths' | 'weaningTrackingFrom' | 'upcomingDays' | 'runHour'
+    | 'weighingIntervalMonths'
+    | 'healthIntervalMonths'
+    | 'weaningAgeMonths'
+    | 'weaningTrackingFrom'
+    | 'upcomingDays'
+    | 'runHour'
+    | 'generalVaccinationDate'
+    | 'generalVaccinationIntervalMonths'
   >
 >
 

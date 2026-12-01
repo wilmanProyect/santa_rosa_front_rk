@@ -1,6 +1,7 @@
 // API pública de la feature de sanidad: productos veterinarios, registro sanitario y recordatorios.
 export { HealthRecordsPage } from './pages/HealthRecordsPage'
 export { HealthBatchPage } from './pages/HealthBatchPage'
+export { HealthEventPage } from './pages/HealthEventPage'
 export { VeterinaryProductsPage } from './pages/VeterinaryProductsPage'
 export { AnimalHealthPanel } from './components/AnimalHealthPanel'
 export { RemindersCard } from './components/RemindersCard'
