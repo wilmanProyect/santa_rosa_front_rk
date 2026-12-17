@@ -6,6 +6,35 @@ export type Sex = 'MALE' | 'FEMALE'
 export type AnimalStatus = 'ALIVE' | 'DEAD' | 'SOLD' | 'SLAUGHTERED' | 'GIFTED' | 'EXCHANGED' | 'LOST'
 export type EntryOrigin = 'BORN_ON_FARM' | 'PURCHASE' | 'DONATION' | 'GIFT' | 'INITIAL_STOCK'
 export type GeneticCategory = 'COMMERCIAL' | 'BASE' | 'G1' | 'G2' | 'G3' | 'G4' | 'PO'
+export type DeathCause =
+  | 'DISEASE'
+  | 'PARASITISM'
+  | 'BIRTH_COMPLICATION'
+  | 'NEONATAL_WEAKNESS'
+  | 'PREDATOR'
+  | 'ACCIDENT'
+  | 'POISONING'
+  | 'OLD_AGE'
+  | 'UNKNOWN'
+  | 'OTHER'
+export type AgeStage =
+  | 'NEWBORN'
+  | 'SUCKLING'
+  | 'WEANED'
+  | 'REARING'
+  | 'YOUNG_ADULT'
+  | 'EARLY_ADULT'
+  | 'ADULT'
+  | 'SENIOR'
+export type ShowCategory = 'PRE_SHOW' | 'FUTURE_JUNIOR' | 'FUTURE_SENIOR' | 'JUNIOR' | 'YOUNG' | 'ADULT' | 'SENIOR'
+export type ExpectedDentition =
+  | 'ERUPTING'
+  | 'MILK_TEETH'
+  | 'TWO_TEETH'
+  | 'FOUR_TEETH'
+  | 'SIX_TO_FULL_MOUTH'
+  | 'FULL_MOUTH_WORN'
+export type AdjustmentMethod = 'EXACT' | 'INTERPOLATED' | 'PROJECTED'
 
 export const SPECIES_LABELS: Record<Species, string> = { SHEEP: 'Ovino', GOAT: 'Caprino' }
 
@@ -37,6 +66,81 @@ export const GENETIC_CATEGORY_LABELS: Record<GeneticCategory, string> = {
   G3: 'Grado 3 (G3)',
   G4: 'Grado 4 (G4)',
   PO: 'Puro de origen (PO)',
+}
+
+/** Orden en que se ofrecen en el formulario de salida. */
+export const DEATH_CAUSES: DeathCause[] = [
+  'DISEASE',
+  'PARASITISM',
+  'BIRTH_COMPLICATION',
+  'NEONATAL_WEAKNESS',
+  'PREDATOR',
+  'ACCIDENT',
+  'POISONING',
+  'OLD_AGE',
+  'UNKNOWN',
+  'OTHER',
+]
+
+export const DEATH_CAUSE_LABELS: Record<DeathCause, string> = {
+  DISEASE: 'Enfermedad',
+  PARASITISM: 'Parasitosis',
+  BIRTH_COMPLICATION: 'Complicación del parto',
+  NEONATAL_WEAKNESS: 'Debilidad del recién nacido',
+  PREDATOR: 'Predador',
+  ACCIDENT: 'Accidente',
+  POISONING: 'Intoxicación',
+  OLD_AGE: 'Vejez',
+  UNKNOWN: 'Desconocida',
+  OTHER: 'Otra',
+}
+
+export const AGE_STAGE_LABELS: Record<AgeStage, string> = {
+  NEWBORN: 'Recién nacido',
+  SUCKLING: 'Lactante',
+  WEANED: 'Destetado',
+  REARING: 'Recría',
+  YOUNG_ADULT: 'Joven adulto',
+  EARLY_ADULT: 'Adulto joven',
+  ADULT: 'Adulto pleno',
+  SENIOR: 'Adulto sénior',
+}
+
+/** Nombre común de la etapa según la especie (encabezado de la ficha). */
+export const AGE_STAGE_COMMON_NAMES: Record<AgeStage, Record<Species, string>> = {
+  NEWBORN: { SHEEP: 'Cordero neonato', GOAT: 'Cabrito neonato' },
+  SUCKLING: { SHEEP: 'Cordero', GOAT: 'Cabrito' },
+  WEANED: { SHEEP: 'Cordero destetado', GOAT: 'Cabrito destetado' },
+  REARING: { SHEEP: 'Borrego', GOAT: 'Chivato' },
+  YOUNG_ADULT: { SHEEP: 'Borregón', GOAT: 'Chivo joven' },
+  EARLY_ADULT: { SHEEP: 'Oveja / Carnero', GOAT: 'Cabra / Chivo' },
+  ADULT: { SHEEP: 'Oveja / Carnero', GOAT: 'Cabra / Chivo' },
+  SENIOR: { SHEEP: 'Oveja / Carnero', GOAT: 'Cabra / Chivo' },
+}
+
+export const SHOW_CATEGORY_LABELS: Record<ShowCategory, string> = {
+  PRE_SHOW: 'Pre-pista',
+  FUTURE_JUNIOR: 'Futuro menor',
+  FUTURE_SENIOR: 'Futuro mayor',
+  JUNIOR: 'Borrego (joven menor)',
+  YOUNG: 'Joven',
+  ADULT: 'Adulto',
+  SENIOR: 'Adulto mayor',
+}
+
+export const DENTITION_LABELS: Record<ExpectedDentition, string> = {
+  ERUPTING: 'Sin dientes o brotando',
+  MILK_TEETH: 'Dientes de leche',
+  TWO_TEETH: '2 dientes',
+  FOUR_TEETH: '4 dientes',
+  SIX_TO_FULL_MOUTH: '6 dientes a boca llena',
+  FULL_MOUTH_WORN: 'Boca llena o rasamiento',
+}
+
+export const ADJUSTMENT_METHOD_LABELS: Record<AdjustmentMethod, string> = {
+  EXACT: 'Pesado a esa edad',
+  INTERPOLATED: 'Interpolado entre dos pesajes',
+  PROJECTED: 'Proyectado desde el peso al nacer',
 }
 
 /** Orden de las categorías, de menor a mayor (COMMERCIAL queda aparte). */
@@ -173,7 +277,43 @@ export interface AnimalDetail extends AnimalSummary, AuditFields {
   sourceFarm: string | null
   statusDate: string | null
   statusReason: string | null
+  /** Solo en DEAD; null en los muertos registrados antes de existir el campo. */
+  deathCause: DeathCause | null
   notes: string | null
+  /** Edad hoy, o a la fecha de salida. null sin fecha de nacimiento. */
+  age: AgeClassification | null
+  /** null sin fecha de nacimiento. */
+  growth: GrowthProfile | null
+}
+
+/** Clasificación por edad que calcula la API (no se calcula en el navegador). */
+export interface AgeClassification {
+  at: string
+  ageDays: number
+  /** Meses calendario cumplidos. */
+  ageMonths: number
+  stage: AgeStage
+  /** null antes del destete. */
+  showCategory: ShowCategory | null
+  /** toMonths null: sin límite (sénior). */
+  showSubcategory: { fromMonths: number; toMonths: number | null } | null
+  expectedDentition: ExpectedDentition
+}
+
+/** Peso llevado a una edad estándar (90, 180 o 365 días). */
+export interface AdjustedWeight {
+  ageDays: number
+  weightKg: number
+  method: AdjustmentMethod
+}
+
+export interface GrowthProfile {
+  birthWeightKg: number | null
+  weaning: AdjustedWeight | null
+  sixMonths: AdjustedWeight | null
+  yearling: AdjustedWeight | null
+  preWeaningDailyGainG: number | null
+  postWeaningDailyGainG: number | null
 }
 
 export interface AnimalFilters extends PaginationParams {
@@ -246,6 +386,8 @@ export interface ChangeAnimalStatusRequest {
   status: AnimalStatus
   date?: string
   reason?: string
+  /** Solo con DEAD (con otro estado la API responde 400). */
+  deathCause?: DeathCause
   /** Faenar en período de retiro. Requiere health:override-withdrawal y overrideReason. */
   overrideWithdrawal?: boolean
   overrideReason?: string

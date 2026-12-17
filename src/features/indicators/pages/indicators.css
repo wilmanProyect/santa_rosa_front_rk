@@ -1,0 +1,267 @@
+/* ---------- Tablero de indicadores ---------- */
+
+/*
+ * Series: machos (1) y hembras (2). Verde y ocre de la marca, revisados para daltonismo
+ * (ΔE OKLab ≥ 8 en protanopia, deuteranopia y tritanopia, en claro y oscuro). El ocre
+ * tiene poco contraste sobre blanco: por eso cada barra lleva su número escrito.
+ */
+.indicators {
+  --ind-series-1: var(--chart-series);
+  --ind-series-2: #d28c2b;
+}
+[data-theme='dark'] .indicators {
+  --ind-series-2: #e0a04b;
+}
+
+.ind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.ind-period {
+  margin: -6px 0 14px;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+/* Tarjetas de cifras */
+.ind-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ind-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+.ind-tile__label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.ind-tile__value {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--color-heading);
+  font-variant-numeric: tabular-nums;
+}
+.ind-tile__detail {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* Barras horizontales */
+.ind-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ind-bars__row {
+  display: grid;
+  grid-template-columns: minmax(110px, 34%) minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-radius: var(--radius-sm);
+}
+.ind-bars--wide .ind-bars__row {
+  grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px;
+}
+.ind-bars__row:hover {
+  background: var(--color-surface-2);
+}
+.ind-bars__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ind-bars__track {
+  height: 14px;
+  border-left: 1px solid var(--color-border-strong);
+}
+.ind-bars__bar,
+.ind-bars__stack {
+  display: flex;
+  height: 100%;
+  min-width: 2px;
+}
+.ind-bars__bar {
+  border-radius: 0 4px 4px 0;
+  background: var(--ind-series-1);
+}
+/* 2px de separación entre segmentos; solo el extremo de datos se redondea. */
+.ind-bars__stack {
+  gap: 2px;
+}
+.ind-bars__seg {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.ind-bars__seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.ind-bars__seg--1 {
+  background: var(--ind-series-1);
+}
+.ind-bars__seg--2 {
+  background: var(--ind-series-2);
+}
+.ind-bars__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ind-bars__split {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.ind-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.ind-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ind-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.ind-swatch--1 {
+  background: var(--ind-series-1);
+}
+.ind-swatch--2 {
+  background: var(--ind-series-2);
+}
+
+/* Columnas por mes */
+.ind-columns {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 200px;
+  padding-top: 20px;
+}
+.ind-columns__col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+.ind-columns__col:hover {
+  background: var(--color-surface-2);
+}
+.ind-columns__plot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+.ind-columns__bar {
+  width: min(70%, 28px);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--ind-series-1);
+}
+.ind-columns__peak {
+  position: absolute;
+  top: -18px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ind-columns__axis {
+  height: 22px;
+  padding-top: 4px;
+  overflow: hidden;
+  font-size: 0.72rem;
+  color: var(--color-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Línea */
+.ind-line {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ind-line__grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.ind-line__tick {
+  font-size: 11px;
+  fill: var(--color-muted);
+}
+.ind-line__label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--color-text);
+}
+.ind-line__path {
+  fill: none;
+  stroke: var(--ind-series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ind-line__marker {
+  fill: var(--ind-series-1);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+.ind-line__hit {
+  fill: transparent;
+  cursor: default;
+}
+.ind-line__point:hover .ind-line__marker {
+  r: 6;
+}
+
+/* Tablas */
+.indicators .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ind-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ind-sort:hover {
+  text-decoration: underline;
+}

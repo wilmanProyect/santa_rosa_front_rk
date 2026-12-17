@@ -16,8 +16,14 @@ export { useWeighings } from './hooks/useWeighings'
 export { WeighingFormDialog } from './components/weighings/WeighingFormDialog'
 export { animalsApi, catalogsApi, photosApi, weighingsApi } from './api/animals.api'
 export {
+  AGE_STAGE_LABELS,
   ANIMAL_ERROR_CODES,
+  ANIMAL_STATUS_LABELS,
+  DEATH_CAUSE_LABELS,
+  DEATH_CAUSES,
+  ENTRY_ORIGIN_LABELS,
   GENETIC_CATEGORY_LABELS,
+  SHOW_CATEGORY_LABELS,
   SEX_LABELS,
   SPECIES_LABELS,
   WEIGHT_LIMITS,

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { DEATH_CAUSE_LABELS, DEATH_CAUSES, type DeathCause } from '@/features/animals'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { nullable, optional, todayIso } from '@/shared/lib/format'
 import { Alert, Button, Dialog, SelectField, TextAreaField, TextField, useToast } from '@/shared/ui'
@@ -198,6 +199,7 @@ function DamDeathForm({ service, onDone }: { service: BreedingService; onDone():
   const record = useRecordDamDeath()
   const [date, setDate] = useState(todayIso())
   const [cause, setCause] = useState('')
+  const [deathCause, setDeathCause] = useState<DeathCause | ''>('')
   // No puede ser anterior a la monta ni a su último diagnóstico (la API responde 400).
   const minDate = service.checks.reduce(
     (min, c) => (c.checkedAt > min ? c.checkedAt : min),
@@ -208,7 +210,7 @@ function DamDeathForm({ service, onDone }: { service: BreedingService; onDone():
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     record.mutate(
-      { serviceId: service.id, body: { date, cause: optional(cause) } },
+      { serviceId: service.id, body: { date, cause: optional(cause), deathCause: deathCause || undefined } },
       {
         onSuccess: () => {
           toast.show('Muerte de la madre registrada')
@@ -240,7 +242,27 @@ function DamDeathForm({ service, onDone }: { service: BreedingService; onDone():
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        <TextAreaField label="Causa" maxLength={500} value={cause} onChange={(e) => setCause(e.target.value)} />
+        <SelectField
+          label="Causa de muerte"
+          required
+          hint="Queda en el inventario. Si no se sabe, elija «Desconocida»."
+          value={deathCause}
+          onChange={(e) => setDeathCause(e.target.value as DeathCause | '')}
+        >
+          <option value="">Seleccione…</option>
+          {DEATH_CAUSES.map((c) => (
+            <option key={c} value={c}>
+              {DEATH_CAUSE_LABELS[c]}
+            </option>
+          ))}
+        </SelectField>
+        <TextAreaField
+          label="Detalle"
+          hint="Síntomas, circunstancias u otros datos (opcional)."
+          maxLength={500}
+          value={cause}
+          onChange={(e) => setCause(e.target.value)}
+        />
       </div>
       <footer className="dialog__footer">
         <Button variant="secondary" onClick={onDone} disabled={record.isPending}>

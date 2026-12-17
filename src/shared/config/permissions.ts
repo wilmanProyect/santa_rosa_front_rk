@@ -53,6 +53,8 @@ export const PERMISSIONS = {
   AUDIT_READ: 'audit:read',
   BACKUPS_CREATE: 'backups:create',
   EXPORTS_DOWNLOAD: 'exports:download',
+
+  INDICATORS_READ: 'indicators:read',
   BACKUPS_RESTORE: 'backups:restore',
 
   NOTIFICATIONS_SETTINGS: 'notifications:settings',

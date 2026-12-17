@@ -4,6 +4,7 @@ import { AUDIT_ROUTES } from '@/features/audit'
 import { BACKUPS_ROUTES } from '@/features/backups'
 import { CONTROLS_ROUTES } from '@/features/controls'
 import { HEALTH_ROUTES } from '@/features/health'
+import { INDICATORS_ROUTES } from '@/features/indicators'
 import { REPRODUCTION_ROUTES } from '@/features/reproduction'
 import { REVIEWS_ROUTES } from '@/features/reviews'
 import { ROLES_ROUTES } from '@/features/roles'
@@ -94,6 +95,14 @@ export const NAVIGATION: NavItem[] = [
     icon: 'chart',
     group: 'Reproducción',
     permissions: [PERMISSIONS.REPRODUCTION_READ],
+  },
+  {
+    to: INDICATORS_ROUTES.dashboard,
+    label: 'Indicadores',
+    description: 'Rebaño, evolución del inventario, crecimiento, mortalidad y costos sanitarios.',
+    icon: 'chart',
+    group: 'Análisis',
+    permissions: [PERMISSIONS.INDICATORS_READ, PERMISSIONS.ANIMALS_READ],
   },
   {
     to: USERS_ROUTES.list,

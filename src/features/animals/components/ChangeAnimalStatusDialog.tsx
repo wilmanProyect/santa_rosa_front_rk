@@ -9,8 +9,11 @@ import { animalLabel } from '../lib/animal-label'
 import {
   ANIMAL_ERROR_CODES,
   ANIMAL_STATUS_LABELS,
+  DEATH_CAUSE_LABELS,
+  DEATH_CAUSES,
   type AnimalDetail,
   type AnimalStatus,
+  type DeathCause,
   type WithdrawalInfo,
 } from '../types/animal.types'
 
@@ -20,7 +23,7 @@ type ExitStatus = Exclude<AnimalStatus, 'ALIVE'>
 const EXIT_STATUSES: ExitStatus[] = ['DEAD', 'SOLD', 'SLAUGHTERED', 'GIFTED', 'EXCHANGED', 'LOST']
 
 const REASON_HINT: Record<ExitStatus, string> = {
-  DEAD: 'Causa de la muerte',
+  DEAD: 'Detalle de la muerte (síntomas, dónde se encontró…)',
   SOLD: 'Comprador, precio u otros datos de la venta',
   SLAUGHTERED: 'Destino o detalle de la faena',
   GIFTED: 'A quién se regaló',
@@ -61,6 +64,8 @@ function StatusForm({ animal, onDone }: { animal: AnimalDetail; onDone(): void }
   const [status, setStatus] = useState<ExitStatus>('SOLD')
   const [date, setDate] = useState(todayIso())
   const [reason, setReason] = useState('')
+  // Obligatoria en el formulario: sin causa, la muerte cuenta como "sin causa" en los indicadores.
+  const [deathCause, setDeathCause] = useState<DeathCause | ''>('')
   const [override, setOverride] = useState(false)
   const [overrideReason, setOverrideReason] = useState('')
   // Retiro informado por el backend al bloquear una faena (puede diferir del de la ficha).
@@ -78,6 +83,8 @@ function StatusForm({ animal, onDone }: { animal: AnimalDetail; onDone(): void }
           status,
           date,
           reason: optional(reason),
+          // Con otro estado la API responde 400.
+          ...(status === 'DEAD' && deathCause ? { deathCause } : {}),
           ...(status === 'SLAUGHTERED' && override
             ? { overrideWithdrawal: true, overrideReason: overrideReason.trim() }
             : {}),
@@ -140,6 +147,23 @@ function StatusForm({ animal, onDone }: { animal: AnimalDetail; onDone(): void }
                 El animal está en período de retiro hasta el {formatDate(animal.withdrawal.meat.endsOn)}.
                 Se puede vender (p. ej. en pie para reproducción), pero no faenar.
               </Alert>
+            )}
+
+            {status === 'DEAD' && (
+              <SelectField
+                label="Causa de muerte"
+                required
+                hint="Si no se sabe, elija «Desconocida»."
+                value={deathCause}
+                onChange={(e) => setDeathCause(e.target.value as DeathCause | '')}
+              >
+                <option value="">Seleccione…</option>
+                {DEATH_CAUSES.map((c) => (
+                  <option key={c} value={c}>
+                    {DEATH_CAUSE_LABELS[c]}
+                  </option>
+                ))}
+              </SelectField>
             )}
 
             <TextField

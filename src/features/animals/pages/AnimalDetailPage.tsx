@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth'
 import { ReviewBanner } from '@/features/reviews'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { PERMISSIONS } from '@/shared/config/permissions'
-import { formatAge, formatBs, formatDate, formatDateTime, formatKg } from '@/shared/lib/format'
+import { formatBs, formatDate, formatDateTime, formatKg } from '@/shared/lib/format'
 import {
   Alert,
   BackLink as SharedBackLink,
@@ -29,13 +29,18 @@ import { IssueCertificateButton } from '../components/IssueCertificateButton'
 import { PhotoGallery } from '../components/photos/PhotoGallery'
 import { WeighingsPanel } from '../components/weighings/WeighingsPanel'
 import { useAnimal, useDeleteAnimal } from '../hooks/useAnimals'
+import { formatAgeStage, formatAgeSummary, formatAgeValue, formatShowCategory } from '../lib/animal-age'
 import { animalLabel } from '../lib/animal-label'
 import { ANIMALS_ROUTES } from '../routes'
 import {
+  ADJUSTMENT_METHOD_LABELS,
   ANIMAL_STATUS_LABELS,
+  DEATH_CAUSE_LABELS,
+  DENTITION_LABELS,
   ENTRY_ORIGIN_LABELS,
   SEX_LABELS,
   SPECIES_LABELS,
+  type AdjustedWeight,
   type AnimalDetail,
 } from '../types/animal.types'
 import './animals.css'
@@ -126,7 +131,8 @@ function AnimalDetailView({
                 <NameDuplicateBadge animals={animal.nameDuplicates ?? []} />
                 <span className="muted small" style={{ fontWeight: 600 }}>
                   {SPECIES_LABELS[animal.species]} · {animal.breed.name} · {SEX_LABELS[animal.sex]}
-                  {animal.birthDate && ` · ${formatAge(animal.birthDate)}`}
+                  {' · '}
+                  {formatAgeSummary(animal.age, animal.species, hasLeft(animal))}
                 </span>
               </span>
             </span>
@@ -170,6 +176,9 @@ function AnimalDetailView({
             <div>
               <strong>{ANIMAL_STATUS_LABELS[animal.status]}</strong>
               {animal.statusDate && <> el {formatDate(animal.statusDate)}</>}
+              {animal.status === 'DEAD' && (
+                <> · Causa: {animal.deathCause ? DEATH_CAUSE_LABELS[animal.deathCause] : 'sin registrar'}</>
+              )}
               {animal.statusReason && <div>{animal.statusReason}</div>}
             </div>
             {canChangeStatus && (
@@ -289,7 +298,7 @@ function AnimalData({ animal }: { animal: AnimalDetail }) {
 
       <Card title="Nacimiento y pesos">
         <DataItem label="Fecha de nacimiento" value={animal.birthDate && formatDate(animal.birthDate)} />
-        <DataItem label="Edad" value={animal.birthDate && formatAge(animal.birthDate)} />
+        <AgeItems animal={animal} />
         <DataItem label="Peso al nacer" value={animal.birthWeightKg !== null && formatKg(animal.birthWeightKg)} />
         <DataItem
           label="Destete"
@@ -306,6 +315,8 @@ function AnimalData({ animal }: { animal: AnimalDetail }) {
           }
         />
       </Card>
+
+      {animal.growth && <GrowthCard animal={animal} />}
 
       {animal.isExternal ? (
         <Card title="Procedencia">
@@ -356,6 +367,68 @@ function AnimalData({ animal }: { animal: AnimalDetail }) {
         {animal.isExternal && <DataItem label="Tipo" value={<Badge tone="accent">Reproductor externo</Badge>} />}
       </Card>
     </div>
+  )
+}
+
+/** El animal salió de la cabaña: su edad es a la fecha de salida. */
+function hasLeft(animal: AnimalDetail) {
+  return !animal.isExternal && animal.status !== 'ALIVE'
+}
+
+/** Edad y clasificación tal como las calcula la API (campo `age`). */
+function AgeItems({ animal }: { animal: AnimalDetail }) {
+  const { age } = animal
+  if (!age) return <DataItem label="Edad" value={<span className="muted">Edad desconocida</span>} />
+  const left = hasLeft(animal)
+  return (
+    <>
+      <DataItem
+        label={left ? 'Edad al salir' : 'Edad'}
+        value={`${formatAgeValue(age)}${left ? ` (al ${formatDate(age.at)})` : ''}`}
+      />
+      <DataItem label="Etapa" value={formatAgeStage(age, animal.species)} />
+      <DataItem label="Categoría de pista" value={formatShowCategory(age)} />
+      <DataItem label="Dentición esperada" value={DENTITION_LABELS[age.expectedDentition]} />
+    </>
+  )
+}
+
+/** Pesos ajustados a 90/180/365 días y ganancias diarias (campo `growth`). */
+function GrowthCard({ animal }: { animal: AnimalDetail }) {
+  const growth = animal.growth!
+  return (
+    <Card title="Crecimiento">
+      <DataItem label="Peso al nacer" value={growth.birthWeightKg !== null && formatKg(growth.birthWeightKg)} />
+      <DataItem label="Ajustado al destete (90 días)" value={<AdjustedWeightValue weight={growth.weaning} />} />
+      <DataItem label="Ajustado a 6 meses (180 días)" value={<AdjustedWeightValue weight={growth.sixMonths} />} />
+      <DataItem label="Ajustado al año (365 días)" value={<AdjustedWeightValue weight={growth.yearling} />} />
+      <DataItem
+        label="Ganancia antes del destete"
+        value={growth.preWeaningDailyGainG !== null && `${growth.preWeaningDailyGainG} g/día`}
+      />
+      <DataItem
+        label="Ganancia del destete a los 6 meses"
+        value={growth.postWeaningDailyGainG !== null && `${growth.postWeaningDailyGainG} g/día`}
+      />
+    </Card>
+  )
+}
+
+const METHOD_SHORT: Record<AdjustedWeight['method'], string> = {
+  EXACT: 'pesado',
+  INTERPOLATED: 'interpolado',
+  PROJECTED: 'proyectado',
+}
+
+function AdjustedWeightValue({ weight }: { weight: AdjustedWeight | null }) {
+  if (!weight) return <span className="muted">—</span>
+  return (
+    <>
+      {formatKg(weight.weightKg)}{' '}
+      <span className="muted small" title={ADJUSTMENT_METHOD_LABELS[weight.method]}>
+        ({METHOD_SHORT[weight.method]})
+      </span>
+    </>
   )
 }
 

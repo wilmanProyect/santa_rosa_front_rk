@@ -25,6 +25,7 @@ import {
   RequirePermission,
 } from '@/features/auth'
 import { ControlsPage, CONTROLS_ROUTES } from '@/features/controls'
+import { IndicatorsPage, INDICATORS_ROUTES } from '@/features/indicators'
 import { DashboardPage } from '@/features/dashboard'
 import {
   BirthDetailPage,
@@ -122,6 +123,10 @@ export const router = createBrowserRouter([
               { path: REPRODUCTION_ROUTES.birthDetailPattern, element: <BirthDetailPage /> },
               { path: REPRODUCTION_ROUTES.stats, element: <ReproductionStatsPage /> },
             ],
+          },
+          {
+            element: <RequirePermission permissions={[PERMISSIONS.INDICATORS_READ, PERMISSIONS.ANIMALS_READ]} />,
+            children: [{ path: INDICATORS_ROUTES.dashboard, element: <IndicatorsPage /> }],
           },
           {
             element: <RequirePermission permissions={[PERMISSIONS.REVIEWS_READ]} />,

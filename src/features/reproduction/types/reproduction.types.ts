@@ -1,4 +1,4 @@
-import type { GeneticCategory, Sex, Species } from '@/features/animals'
+import type { DeathCause, GeneticCategory, Sex, Species } from '@/features/animals'
 import type { AuditFields, PaginationParams } from '@/shared/types/api.types'
 
 // ---------- Valores fijos ----------
@@ -214,7 +214,10 @@ export interface RecordAbortionRequest {
   cause?: string
 }
 
-export type RecordDamDeathRequest = RecordAbortionRequest
+export interface RecordDamDeathRequest extends RecordAbortionRequest {
+  /** Causa de muerte que queda en el inventario (la usan los indicadores de mortalidad). */
+  deathCause?: DeathCause
+}
 
 export interface DamDeath {
   date: string
