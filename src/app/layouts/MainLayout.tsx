@@ -92,6 +92,11 @@ export function MainLayout() {
                     <NavLink
                       to={item.to}
                       end={item.to === '/'}
+                      className={({ isActive }) =>
+                        isActive || item.alsoActiveOn?.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+                          ? 'active'
+                          : undefined
+                      }
                       onClick={closeMenu}
                       title={collapsed ? item.label : undefined}
                     >

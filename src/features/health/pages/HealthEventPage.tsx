@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   AnimalPicker,
@@ -98,9 +98,15 @@ const MODE_TEXT: Record<EventMode, { title: string; description: string }> = {
   },
 }
 
+/**
+ * Control para traer varios animales de una vez (p. ej. "Cargar corral o lote", de la feature
+ * `locations`). Se inyecta desde el router para que `health` no dependa de ella.
+ */
+export type LoadAnimalsSlot = (add: (animals: AnimalSummary[], source: string) => void, disabled: boolean) => ReactNode
+
 /** Aplicación masiva: el mismo evento (con uno o varios productos) para dos o más animales. */
-export function HealthBatchPage() {
-  return <HealthEventPage mode="batch" />
+export function HealthBatchPage({ loadAnimals }: { loadAnimals?: LoadAnimalsSlot } = {}) {
+  return <HealthEventPage mode="batch" loadAnimals={loadAnimals} />
 }
 
 /**
@@ -108,7 +114,7 @@ export function HealthBatchPage() {
  * `single`: un animal (o un evento general, como la limpieza de corral); `batch`: dos o más.
  * Se guarda un registro por aplicación y por animal, con el mismo `eventId`. Todo o nada.
  */
-export function HealthEventPage({ mode = 'single' }: { mode?: EventMode }) {
+export function HealthEventPage({ mode = 'single', loadAnimals }: { mode?: EventMode; loadAnimals?: LoadAnimalsSlot }) {
   const isBatch = mode === 'batch'
   const toast = useToast()
   const goBack = useGoBack(HEALTH_ROUTES.records)
@@ -192,6 +198,27 @@ export function HealthEventPage({ mode = 'single' }: { mode?: EventMode }) {
     }
     setDone(null)
     setAnimals((current) => [...current, animal])
+  }
+
+  /** Agrega varios (corral o lote), sin repetir los que ya están y hasta el máximo. */
+  function addAnimals(list: AnimalSummary[], source: string) {
+    const present = new Set(animals.map((a) => a.id))
+    const fresh = list.filter((a) => !present.has(a.id))
+    const added = fresh.slice(0, Math.max(0, MAX_ANIMALS - animals.length))
+    setDone(null)
+    setAnimals((current) => [...current, ...added])
+    const skipped = list.length - fresh.length
+    const cut = fresh.length - added.length
+    toast.show(
+      [
+        `${source}: ${added.length} animal(es) agregado(s)`,
+        skipped > 0 && `${skipped} ya estaba(n) en la lista`,
+        cut > 0 && `${cut} no entra(n): máximo ${MAX_ANIMALS}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      cut > 0 ? 'error' : 'success',
+    )
   }
 
   function validate(): string | null {
@@ -473,6 +500,7 @@ export function HealthEventPage({ mode = 'single' }: { mode?: EventMode }) {
               </div>
             </header>
             <div className="card__body stack">
+              {loadAnimals?.(addAnimals, animals.length >= MAX_ANIMALS)}
               <div style={{ maxWidth: 480 }}>
                 <AnimalPicker
                   label="Agregar animal"

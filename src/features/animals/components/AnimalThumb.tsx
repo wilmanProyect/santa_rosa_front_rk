@@ -8,10 +8,12 @@ interface AnimalThumbProps {
   photo: PrimaryPhoto | null
   species: Species
   size?: 'sm' | 'lg'
+  /** Pedir otra URL cuando la firmada venció; por defecto, refresca los datos de animales. */
+  onExpired?(): void
 }
 
 /** Foto principal en miniatura, o un avatar genérico si el animal no tiene fotos. */
-export function AnimalThumb({ photo, species, size = 'sm' }: AnimalThumbProps) {
+export function AnimalThumb({ photo, species, size = 'sm', onExpired }: AnimalThumbProps) {
   const queryClient = useQueryClient()
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const url = photo?.thumbnailUrl
@@ -28,7 +30,8 @@ export function AnimalThumb({ photo, species, size = 'sm' }: AnimalThumbProps) {
             setFailedUrl(url)
             // Si la URL firmada venció, se pide el listado/ficha otra vez para tener una nueva.
             if (photo && Date.parse(photo.urlsExpireAt) <= Date.now()) {
-              void queryClient.invalidateQueries({ queryKey: animalsKeys.all })
+              if (onExpired) onExpired()
+              else void queryClient.invalidateQueries({ queryKey: animalsKeys.all })
             }
           }}
         />

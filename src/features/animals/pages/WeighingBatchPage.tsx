@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ApiError, getErrorMessage } from '@/shared/api/api-error'
 import { formatKg, optional, todayIso } from '@/shared/lib/format'
@@ -39,8 +39,16 @@ interface Row {
   notes: string
 }
 
+interface WeighingBatchPageProps {
+  /**
+   * Control para traer varios animales de una vez (p. ej. "Cargar corral o lote", de la feature
+   * `locations`). Se inyecta desde el router para que `animals` no dependa de ella.
+   */
+  loadAnimals?: (add: (animals: AnimalSummary[], source: string) => void, disabled: boolean) => ReactNode
+}
+
 /** Jornada de pesaje: varios animales con la misma fecha y motivo (todo o nada). */
-export function WeighingBatchPage() {
+export function WeighingBatchPage({ loadAnimals }: WeighingBatchPageProps = {}) {
   const toast = useToast()
   const batch = useBatchWeighing()
   const [weighedAt, setWeighedAt] = useState(todayIso())
@@ -57,6 +65,30 @@ export function WeighingBatchPage() {
       return
     }
     setRows((current) => [...current, { animal, weightKg: '', score: '', isEstimated: false, notes: '' }])
+  }
+
+  /** Agrega varios (corral o lote), sin repetir los que ya están y hasta el máximo. */
+  function addAnimals(animals: AnimalSummary[], source: string) {
+    const present = new Set(rows.map((r) => r.animal.id))
+    const fresh = animals.filter((a) => !present.has(a.id))
+    const room = Math.max(0, MAX_ITEMS - rows.length)
+    const added = fresh.slice(0, room)
+    setRows((current) => [
+      ...current,
+      ...added.map((animal) => ({ animal, weightKg: '', score: '', isEstimated: false, notes: '' })),
+    ])
+    const skipped = animals.length - fresh.length
+    const cut = fresh.length - added.length
+    toast.show(
+      [
+        `${source}: ${added.length} animal(es) agregado(s)`,
+        skipped > 0 && `${skipped} ya estaba(n) en la lista`,
+        cut > 0 && `${cut} no entra(n): máximo ${MAX_ITEMS}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      cut > 0 ? 'error' : 'success',
+    )
   }
 
   function patchRow(id: string, changes: Partial<Row>) {
@@ -196,6 +228,7 @@ export function WeighingBatchPage() {
             </div>
           </header>
           <div className="card__body stack">
+            {loadAnimals?.(addAnimals, rows.length >= MAX_ITEMS)}
             <div style={{ maxWidth: 480 }}>
               <ParentPicker
                 label="Agregar animal"

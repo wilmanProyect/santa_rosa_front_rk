@@ -27,7 +27,9 @@ El contrato completo de cada endpoint (todos los campos, todos los códigos de e
 19. [Módulo: Copias de seguridad](#19-módulo-copias-de-seguridad)
 20. [Módulo: Notificaciones y controles](#20-módulo-notificaciones-y-controles)
 21. [Módulo: Indicadores](#21-módulo-indicadores)
-22. [Orden sugerido de implementación](#22-orden-sugerido-de-implementación)
+22. [Módulo: Ubicaciones y lotes](#22-módulo-ubicaciones-y-lotes)
+23. [Módulo: Comercialización](#23-módulo-comercialización)
+24. [Orden sugerido de implementación](#24-orden-sugerido-de-implementación)
 
 ---
 
@@ -276,6 +278,8 @@ export const PERMISSIONS = {
   ANIMAL_PHOTOS_DELETE: 'animal-photos:delete',
   ANIMALS_ISSUE_CERTIFICATE: 'animals:issue-certificate',
   ANIMALS_CONFIRM_GENETIC_CATEGORY: 'animals:confirm-genetic-category',
+  ANIMALS_READ_PRICE: 'animals:read-price',
+  ANIMALS_SET_PRICE: 'animals:set-price',
   WEIGHINGS_WRITE: 'weighings:write',
   HEALTH_READ: 'health:read',
   HEALTH_WRITE: 'health:write',
@@ -288,6 +292,12 @@ export const PERMISSIONS = {
   REVIEWS_CREATE: 'reviews:create',
   REVIEWS_RESOLVE: 'reviews:resolve',
   AUDIT_READ: 'audit:read',
+  CUSTOMERS_MANAGE: 'customers:manage',
+  SALES_READ: 'sales:read',
+  SALES_CREATE: 'sales:create',
+  SALES_CANCEL: 'sales:cancel',
+  SALES_COLLECT: 'sales:collect',
+  SALES_COMMISSIONS: 'sales:commissions',
   BACKUPS_CREATE: 'backups:create',
   BACKUPS_RESTORE: 'backups:restore',
   NOTIFICATIONS_SETTINGS: 'notifications:settings',
@@ -347,6 +357,18 @@ export const can = (granted: string[], ...required: Permission[]) =>
 | Recordatorios en el inicio | `animals:read` + `health:read` (diagnósticos y partos: + `reproduction:read`) |
 | Menú **Indicadores** (rebaño, inventario, crecimiento, mortalidad) | `indicators:read` + `animals:read` |
 | Pestaña **Costos sanitarios** de Indicadores | `indicators:read` + `health:read` |
+| Menú **Ubicaciones y lotes**, filtros por corral y lote, pestaña "Movimientos" de la ficha | `animals:read` |
+| Crear, editar, desactivar y eliminar ubicaciones | `locations:manage` |
+| Crear, editar, cerrar, reabrir y eliminar lotes | `animal-groups:manage` |
+| Botón "Mover" (en listados, ficha, ubicación y lote) y "Deshacer movimiento" | `animals:move` |
+| Menú **Comercialización** (ventas, oferta, reservas, clientes) y situación comercial en la ficha | `sales:read` |
+| Ver precios, totales y saldos de ofertas y ventas; recibos; **Reporte de ventas** | + `animals:read-price` |
+| Crear, editar y eliminar clientes | `customers:manage` |
+| Poner en oferta, cambiar el precio de lista, **Nueva venta** | `sales:create` + `animals:read-price` |
+| Retirar de la oferta, reservar, editar plazo y notas de la venta | `sales:create` |
+| Registrar y anular pagos (también el pago al vender) | `sales:collect` + `animals:read-price` |
+| Anular una venta | `sales:cancel` |
+| **Vendedores y comisiones** | `sales:commissions` (los montos de las ventas, + `animals:read-price`) |
 
 Proteja también las **rutas**, no solo los botones: si el usuario entra a una URL sin el permiso, muestre "No tiene acceso" en lugar de una pantalla vacía.
 
@@ -511,6 +533,16 @@ export interface AdjustedWeight {
   method: AdjustmentMethod;
 }
 
+/** Tramo entre pesajes con la mayor ganancia diaria. */
+export interface GrowthPeak {
+  dailyGainG: number;
+  fromAgeDays: number;
+  toAgeDays: number;
+  ageDays: number;           // edad del pico: mitad del tramo
+  ageMonths: number | null;
+  stage: AgeStage | null;
+}
+
 export interface GrowthProfile {
   birthWeightKg: number | null;
   weaning: AdjustedWeight | null;   // 90 días
@@ -518,6 +550,7 @@ export interface GrowthProfile {
   yearling: AdjustedWeight | null;  // 365 días
   preWeaningDailyGainG: number | null;
   postWeaningDailyGainG: number | null;
+  peak: GrowthPeak | null;          // null: menos de dos pesajes o sin ganancia
 }
 export type GeneticCategory = 'COMMERCIAL' | 'BASE' | 'G1' | 'G2' | 'G3' | 'G4' | 'PO';
 
@@ -568,6 +601,15 @@ export interface AnimalSummary {
   primaryPhoto: PrimaryPhoto | null;
   /** Precio en Bs. Solo viene con animals:read-price o animals:set-price; null = sin precio. */
   price?: number | null;
+  /** Ubicación y lote actuales. Viene en GET /animals y en la ficha; null = sin ubicar. */
+  placement?: CurrentPlacement | null;
+}
+
+export interface CurrentPlacement {
+  location: Ref | null;
+  group: Ref | null;
+  /** Desde cuándo está así. */
+  since: DateOnly;
 }
 
 export interface AnimalDetail extends AnimalSummary, Audit {
@@ -1017,6 +1059,29 @@ export const BIRTH_TYPE_LABEL: Record<'SINGLE' | 'TWIN' | 'TRIPLE_OR_MORE' | 'UN
   UNKNOWN: 'Sin parto registrado',
 };
 
+export const LOCATION_TYPE_LABEL: Record<LocationType, string> = {
+  CORRAL: 'Corral',
+  PADDOCK: 'Potrero',
+  SHED: 'Galpón',
+  OTHER: 'Otro',
+};
+
+export const HERD_PURPOSE_LABEL: Record<HerdPurpose, string> = {
+  GENERAL: 'General',
+  BREEDING: 'Servicio (monta)',
+  MATERNITY: 'Parición',
+  REARING: 'Recría',
+  FATTENING: 'Engorde',
+  SALE: 'Venta',
+  QUARANTINE: 'Cuarentena',
+  INFIRMARY: 'Enfermería',
+};
+
+export const GROUP_STATUS_LABEL: Record<GroupStatus, string> = {
+  OPEN: 'Abierto',
+  CLOSED: 'Cerrado',
+};
+
 export const WEIGHING_TYPE_LABEL: Record<WeighingType, string> = {
   BIRTH: 'Nacimiento',
   WEANING: 'Destete',
@@ -1110,6 +1175,50 @@ export const GENETIC_CATEGORY_CHANGE_LABEL: Record<GeneticCategoryChangeKind, st
   EXPECTED_AT_BIRTH: 'Esperada al nacer',
   CONFIRMED: 'Confirmada por ABSID',
   MANUAL: 'Editada a mano',
+};
+
+export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = { PERSON: 'Persona', FARM: 'Cabaña o empresa' };
+
+export const DOCUMENT_TYPE_LABEL: Record<CustomerDocumentType, string> = { CI: 'CI', NIT: 'NIT', OTHER: 'Otro' };
+
+export const COMMISSION_TYPE_LABEL: Record<CommissionType, string> = {
+  PERCENT: 'Porcentaje de la venta',
+  FIXED: 'Monto fijo por venta',
+};
+
+export const SALE_CHANNEL_LABEL: Record<SaleChannel, string> = {
+  DIRECT: 'Venta directa',
+  FAIR: 'Feria',
+  AUCTION: 'Remate',
+};
+
+export const SALE_STATUS_LABEL: Record<SaleStatus, string> = { CONFIRMED: 'Vigente', CANCELLED: 'Anulada' };
+
+export const COLLECTION_STATUS_LABEL: Record<CollectionStatus, string> = {
+  PENDING: 'Por cobrar',
+  PARTIAL: 'Pago parcial',
+  PAID: 'Pagada',
+};
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  CASH: 'Efectivo',
+  TRANSFER: 'Transferencia bancaria',
+  QR: 'Pago por QR',
+  CHECK: 'Cheque',
+  OTHER: 'Otro',
+};
+
+export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
+  ACTIVE: 'Activa',
+  FULFILLED: 'Vendido',
+  CANCELLED: 'Cancelada',
+  EXPIRED: 'Vencida',
+};
+
+export const OFFER_CLOSE_REASON_LABEL: Record<OfferCloseReason, string> = {
+  WITHDRAWN: 'Retirado de la oferta',
+  SOLD: 'Vendido',
+  EXITED: 'Salió de la cabaña',
 };
 
 export const USER_STATUS_LABEL: Record<UserStatus, string> = { ACTIVE: 'Activo', INACTIVE: 'De baja' };
@@ -1359,7 +1468,7 @@ interface AuditEntry {
 }
 
 interface AuditRef {
-  type: 'animal' | 'breed' | 'color' | 'area' | 'product' | 'role' | 'permission' | 'user';
+  type: 'animal' | 'breed' | 'color' | 'area' | 'product' | 'role' | 'permission' | 'user' | 'customer' | 'seller' | 'sale';
   label: string;
 }
 
@@ -1466,11 +1575,13 @@ Cada raza es de **una especie**: agrupe o filtre la lista por Ovino / Caprino. E
 | `colorId`, `geneticCategory` | Selects |
 | `isExternal` | Pestaña aparte "Reproductores externos" |
 | `identifierException=true` | Filtro "Casos especiales" (arete o ABSID repetido) |
+| `ageStage` | Select "Etapa" con `AGE_STAGE_LABEL`, en orden de edad |
+| `minAgeMonths`, `maxAgeMonths` | "Edad (meses) desde / hasta", números enteros; ambos incluidos. Valide que desde ≤ hasta (la API responde `400`) |
 | `parentId` | No es un filtro visible: se usa para la pestaña "Crías" ([12.7](#127-ficha-genealogía-y-crías)) |
 
 **Columnas sugeridas:** foto (`primaryPhoto?.thumbnailUrl` o un avatar genérico), arete, nombre, especie, raza, sexo, edad (calculada con `birthDate`), categoría, estado. Muestre una insignia si `identifierException` es `true`.
 
-La edad **no viene del backend**: calcúlela desde `birthDate`, en meses para animales jóvenes y en años y meses para los adultos.
+La edad **no viene en el listado**: calcúlela desde `birthDate`, en meses para animales jóvenes y en años y meses para los adultos. Los filtros de edad sí los resuelve la API, con la edad a hoy (o a la fecha de salida si el animal salió): no filtre en el navegador, porque el listado es paginado.
 
 ### 12.3 Formulario de alta y edición
 
@@ -1611,6 +1722,7 @@ async function saveAnimal(input: AnimalInput) {
   - **Venta** en retiro → se guarda; la respuesta trae `warnings`: muéstrelos.
   - Para avisar antes de abrir el modal, use `animal.withdrawal` de la ficha.
 - No aplica a animales externos (`400`): oculte el botón.
+- **Venta:** se registra en [Comercialización](#23-módulo-comercialización), no aquí. Un animal que está en una venta no se corrige desde la ficha (`409`): hay que anular la venta.
 - Los animales **importados de la planilla** pueden tener una salida sin fecha (`statusDate: null`): muestre "Fecha desconocida".
 
 ### 12.6 Certificado ABSID
@@ -1681,7 +1793,7 @@ Estructura sugerida de la ficha (`GET /animals/:id`):
 
 - **Encabezado:** foto principal, arete, nombre, especie, raza, sexo, edad, estado e insignias (externo, caso especial).
   - **Edad:** use `age` (no la calcule en el navegador): *"11 meses · Recría (Borrego) · Futuro mayor 11–12 m · Dientes de leche"*, con `AGE_STAGE_LABEL`, `AGE_STAGE_COMMON_NAME[stage][species]`, `SHOW_CATEGORY_LABEL` y `DENTITION_LABEL`. Si el animal salió, `age` es a la fecha de salida: diga "tenía". Con `age: null`, "Edad desconocida".
-  - **Crecimiento** (junto a los pesos): peso al nacer, pesos ajustados a 90/180/365 días y ganancias diarias (`growth`). Indique el `method` con un ícono o tooltip (`ADJUSTMENT_METHOD_LABEL`); "—" si es `null`.
+  - **Crecimiento** (junto a los pesos): peso al nacer, pesos ajustados a 90/180/365 días y ganancias diarias (`growth`). Indique el `method` con un ícono o tooltip (`ADJUSTMENT_METHOD_LABEL`); "—" si es `null`. Muestre también el **pico de crecimiento** (`growth.peak`): "Pico: 245 g/día a los 44 días (1 mes, lactante)", con el tramo `fromAgeDays`–`toAgeDays` en un tooltip. En el gráfico de pesos, resalte ese tramo.
 - **Datos:** identificación, registros, nacimiento y destete, ingreso, observaciones.
 - **Genealogía:** árbol de `GET /animals/:id/pedigree` ([12.7.1](#1271-árbol-genealógico)). No pida la ficha de cada padre para sacar los abuelos: el endpoint trae todo en una sola consulta.
 - **Crías:** `GET /animals?parentId=<id>`. Devuelve las crías de la cabaña donde el animal es madre o padre. Funciona igual para un reproductor externo.
@@ -2214,13 +2326,13 @@ Avisos en una **campana** y como **notificaciones push** del navegador, una pant
 ### 20.1 Tipos
 
 ```ts
-export type NotificationType = 'BIRTH_UPCOMING' | 'WEANING_DUE' | 'WEIGHING_DUE' | 'HEALTH_DUE' | 'GENERAL_VACCINATION';
+export type NotificationType = 'BIRTH_UPCOMING' | 'WEANING_DUE' | 'WEIGHING_DUE' | 'HEALTH_DUE' | 'GENERAL_VACCINATION' | 'QUARANTINE_DONE';
 export type ControlType = 'WEANING' | 'WEIGHING' | 'HEALTH';
 export type ControlState = 'OVERDUE' | 'TODAY' | 'UPCOMING' | 'LATER';
 
 export interface NotificationTarget {
-  type: 'BREEDING_SERVICE' | 'CONTROLS';
-  /** Id de la monta (BREEDING_SERVICE). */
+  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP';
+  /** Id de la monta (BREEDING_SERVICE), de la ubicación (LOCATION) o del lote (ANIMAL_GROUP). */
   id: Uuid | null;
   /** Tipo de control (CONTROLS). */
   filter: ControlType | null;
@@ -2318,6 +2430,8 @@ export const CONTROL_PERMISSION: Record<ControlType, Permission> = {
 export function notificationUrl(target: NotificationTarget | null): string {
   if (target?.type === 'BREEDING_SERVICE' && target.id) return REPRODUCTION_ROUTES.serviceDetail(target.id);
   if (target?.type === 'CONTROLS') return `/controles?tipo=${target.filter ?? 'WEANING'}`;
+  if (target?.type === 'LOCATION' && target.id) return `/ubicaciones/${target.id}`;
+  if (target?.type === 'ANIMAL_GROUP' && target.id) return `/lotes/${target.id}`;
   return '/notificaciones';
 }
 ```
@@ -2512,7 +2626,7 @@ Tablero de solo lectura con los datos ya cargados. Detalle de cada respuesta en 
 | --- | --- | --- |
 | Rebaño | `GET /indicators/herd` | Tarjeta con el total; barras apiladas machos/hembras por **etapa** (`byStage`, en el orden recibido) y por **categoría de pista**; tabla por categoría genética. Una barra "Sin fecha de nacimiento" si aparece `key: null`. |
 | Inventario | `GET /indicators/inventory-flow` | Línea de existencias al cierre por mes y barras de entradas (por origen) y salidas (por motivo). Si `excludedWithoutExitDate > 0`: *"N salidas antiguas sin fecha no se cuentan en ningún mes"*. Selector de meses (máx. 60). |
-| Crecimiento | `GET /indicators/growth` | Tarjetas con el promedio de peso al nacer, al destete (90 d), a 6 meses y al año, y la ganancia antes del destete; junto a cada promedio, `n` ("sobre 71 animales"). Tablas por sexo, tipo de parto y padre (ranking de padres por peso al destete de sus crías). Tabla de animales ordenable, con enlace a la ficha. |
+| Crecimiento | `GET /indicators/growth` | Tarjetas con el promedio de peso al nacer, al destete (90 d), a 6 meses y al año, y la ganancia antes del destete; junto a cada promedio, `n` ("sobre 71 animales"). Tarjeta **Pico de crecimiento**: ganancia media en el pico (`summary.peakDailyGainG`) y edad media (`summary.peakAgeDays`, en días y meses), más un gráfico de barras de `peakByStage` (en qué etapa crece más el rebaño). Tablas por sexo, tipo de parto y padre (ranking de padres por peso al destete de sus crías). Tabla de animales ordenable, con enlace a la ficha y columnas de pico (g/día y edad). |
 | Mortalidad | `GET /indicators/mortality` | Tarjetas: muertes, tasa (`mortalityRate` %), mortalidad pre-destete (`preWeaning.rate`) y al nacer (`atBirth.rate`). Torta o barras por causa (`cause: null` = "Sin causa registrada") y por etapa; barras por mes. Si `preWeaning.stillSuckling > 0`: *"N crías todavía no llegan al destete"*. |
 | Costos sanitarios | `GET /indicators/health-costs` | Total, costo por animal, por tipo, por mes y los 10 productos más costosos. Si `recordsWithoutCost > 0`: *"N registros sin costo cargado: el total puede ser mayor"*. |
 
@@ -2523,7 +2637,372 @@ Tablero de solo lectura con los datos ya cargados. Detalle de cada respuesta en 
 
 ---
 
-## 22. Orden sugerido de implementación
+## 22. Módulo: Ubicaciones y lotes
+
+Dónde está cada animal (corral) y con qué grupo se trabaja (lote de manejo). Detalle en [API.md](API.md#ubicaciones-y-lotes).
+
+### 22.1 Conceptos
+
+- **Ubicación:** corral, potrero o galpón, con capacidad y uso opcionales.
+- **Lote:** grupo con nombre y propósito (servicio, recría, venta...), que se abre y se cierra. Es **independiente** del corral: un lote puede estar en un corral o repartido en varios.
+- **Movimiento:** el animal tiene un historial; el movimiento abierto es su situación actual (`placement` en el listado y la ficha). La ubicación **no se edita en el formulario del animal**: siempre se registra un movimiento.
+- Lo actualiza la API sola: la salida del animal cierra su movimiento (y lo reabre si se anula), y las crías nacen en el corral de la madre.
+- Los animales existentes empiezan **sin ubicación**.
+
+### 22.2 Tipos
+
+```ts
+export type LocationType = 'CORRAL' | 'PADDOCK' | 'SHED' | 'OTHER';
+export type HerdPurpose =
+  | 'GENERAL' | 'BREEDING' | 'MATERNITY' | 'REARING'
+  | 'FATTENING' | 'SALE' | 'QUARANTINE' | 'INFIRMARY';
+export type GroupStatus = 'OPEN' | 'CLOSED';
+
+export interface Occupancy {
+  animals: number;
+  males: number;
+  females: number;
+}
+
+export interface Location extends Audit {
+  id: Uuid;
+  name: string;
+  type: LocationType;
+  purpose: HerdPurpose;
+  capacity: number | null;
+  description: string | null;
+  isActive: boolean;
+  /** rate: % de la capacidad; null sin capacidad. */
+  occupancy: Occupancy & { rate: number | null };
+}
+
+export interface AnimalGroup extends Audit {
+  id: Uuid;
+  name: string;
+  purpose: HerdPurpose;
+  description: string | null;
+  openedOn: DateOnly;
+  closedOn: DateOnly | null;
+  status: GroupStatus;
+  occupancy: Occupancy;
+}
+
+/** Animal presente en una ubicación o lote (detalle de cada uno). */
+export interface PlacedAnimal {
+  id: Uuid;
+  earTag: string | null;
+  name: string | null;
+  species: Species;
+  sex: Sex;
+  birthDate: DateOnly | null;
+  location: Ref | null;
+  group: Ref | null;
+  since: DateOnly;
+}
+
+export interface Movement {
+  id: Uuid;
+  location: Ref | null;
+  group: Ref | null;
+  enteredOn: DateOnly;
+  /** null: es su situación actual. */
+  leftOn: DateOnly | null;
+  /** true: lo cerró la salida del animal (muerte, venta...). */
+  closedByExit: boolean;
+  reason: string | null;
+  createdAt: DateTime;
+  createdBy: Uuid | null;
+}
+
+/** POST /movements. En locationId y groupId: id = cambia, null = quita, omitido = no cambia. */
+export interface MoveAnimalsRequest {
+  animalIds?: Uuid[];
+  fromLocationId?: Uuid;
+  fromGroupId?: Uuid;
+  locationId?: Uuid | null;
+  groupId?: Uuid | null;
+  date?: DateOnly;
+  reason?: string | null;
+}
+
+export interface MoveResult {
+  moved: number;
+  unchanged: number;
+  warnings: string[];
+}
+```
+
+### 22.3 Pantallas
+
+| Pantalla | Endpoint | Qué mostrar |
+| --- | --- | --- |
+| **Ubicaciones** | `GET /locations` | Tarjetas o tabla: nombre, tipo, uso, ocupación `animals / capacity` con barra (`occupancy.rate`; en rojo si pasa de 100), machos y hembras. Filtros: activas o inactivas, uso. Botón "Nueva" (`locations:manage`). |
+| **Detalle de ubicación** | `GET /locations/:id` | Datos, ocupación y la tabla `animals` (arete, nombre, sexo, lote, "desde"), con selección múltiple y "Mover". Botones "Editar", "Desactivar" (`isActive: false`) y "Eliminar". |
+| **Lotes** | `GET /animal-groups` | Pestañas Abiertos / Cerrados (`status`). Nombre, propósito, apertura, cantidad de animales. Botón "Nuevo" (`animal-groups:manage`). |
+| **Detalle de lote** | `GET /animal-groups/:id` | Igual que la ubicación, con la columna "Corral". Botones "Mover todo el lote" (`fromGroupId`), "Cerrar" (`POST .../close`) y "Reabrir". |
+| **Diálogo Mover** | `POST /movements` | Ver 22.4. |
+| **Pestaña "Movimientos" de la ficha** | `GET /animals/:id/movements` | Línea de tiempo: corral y lote, de `enteredOn` a `leftOn` ("actual" si es null), motivo. Etiqueta "Salida" si `closedByExit`. Botón "Deshacer" solo en el movimiento actual (`DELETE /animals/:id/movements/current`, con confirmación). |
+
+### 22.4 Diálogo "Mover"
+
+- Se abre desde la selección del listado de animales, desde el detalle de una ubicación o un lote, o desde la ficha.
+- **Campos:**
+  - **Ubicación de destino:** select de ubicaciones activas, más "No cambiar" (omitir el campo) y "Sacar del corral" (`null`);
+  - **Lote:** select de lotes abiertos, con las mismas dos opciones (sacar del lote = `null`);
+  - **Fecha:** por defecto hoy;
+  - **Motivo:** opcional.
+- **Envío:**
+  - con una selección: `animalIds`;
+  - con "Mover todo el lote" o "Mover todo el corral": `fromGroupId` o `fromLocationId`.
+- **Respuesta:** muestre "Se movieron N animales" (y "M ya estaban ahí" si `unchanged > 0`). Muestre los `warnings` (capacidad superada) como aviso amarillo: el movimiento **ya se guardó**.
+- **Error `400`:** el mensaje lista los animales con problema (por ejemplo, uno que ya salió de la cabaña). No se movió ninguno.
+
+### 22.5 Cambios en pantallas existentes
+
+- **Listado de animales:**
+  - columnas "Corral" y "Lote" (`placement`, "—" si es null);
+  - filtros por ubicación (`locationId`), lote (`groupId`) y "Sin ubicar" (`unplaced=true`);
+  - acción masiva **Mover**.
+- **Ficha del animal:** el corral y el lote en la cabecera, con "desde" (`placement.since`), y la pestaña **Movimientos**.
+- **Jornada de pesaje y aplicación sanitaria masiva:** botón **"Cargar corral" o "Cargar lote"**, que trae los animales de `GET /locations/:id` o `GET /animal-groups/:id` (campo `animals`) a la lista.
+- **Primera carga:** un acceso "Ubicar animales" que lista `GET /animals?status=ALIVE&unplaced=true` para ubicarlos por grupos.
+- **Notificaciones:** el tipo `QUARANTINE_DONE` lleva a la ubicación o al lote (ver `notificationUrl`).
+- **Formulario de animales:** no lleva ubicación (se mueve después de crearlo).
+
+---
+
+## 23. Módulo: Comercialización
+
+Clientes, animales en oferta, reservas, ventas, pagos y comisiones. Detalle en [API.md](API.md#comercialización).
+
+### 23.1 Conceptos
+
+- **Vender se hace desde la venta**, no desde "Registrar salida". Al guardarla, la API pasa los animales a "Vendido".
+- **Oferta:** animal publicado con un precio de lista. **Reserva:** animal apartado para un cliente hasta una fecha. Son independientes: se puede reservar o vender un animal que no está en oferta.
+- **Venta:** número correlativo, cliente, canal (directa, feria, remate), animales con su precio y descuento. No se edita (salvo plazo y notas) ni se borra: se **anula** con motivo.
+- **Cobro:** la venta recibe uno o varios pagos, cada uno con su recibo. El estado de cobro lo calcula la API.
+- **Comisión:** queda fija en la venta según el vendedor elegido.
+- **Montos opcionales:** sin `animals:read-price` la API **no envía** `amounts`, `price`, `listPrice` ni `amount`. Trátelos como opcionales y oculte la columna, no muestre 0.
+
+### 23.2 Tipos
+
+```ts
+export type CustomerType = 'PERSON' | 'FARM';
+export type CustomerDocumentType = 'CI' | 'NIT' | 'OTHER';
+export type CommissionType = 'PERCENT' | 'FIXED';
+export type SaleChannel = 'DIRECT' | 'FAIR' | 'AUCTION';
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'QR' | 'CHECK' | 'OTHER';
+export type CollectionStatus = 'PENDING' | 'PARTIAL' | 'PAID';
+export type SaleStatus = 'CONFIRMED' | 'CANCELLED';
+export type ReservationStatus = 'ACTIVE' | 'FULFILLED' | 'CANCELLED' | 'EXPIRED';
+export type OfferCloseReason = 'WITHDRAWN' | 'SOLD' | 'EXITED';
+
+export interface NamedRef { id: Uuid; name: string }
+export interface SaleAnimalRef {
+  id: Uuid;
+  earTag: string | null;
+  name: string | null;
+  species: Species;
+  sex: Sex;
+}
+
+export interface Customer {
+  id: Uuid;
+  type: CustomerType;
+  name: string;
+  documentType: CustomerDocumentType | null;
+  documentNumber: string | null;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  locality: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export type CustomerListItem = Customer & { sales: number };
+export interface CustomerDetail extends Customer {
+  summary: { sales: number; animals: number; total?: number; balance?: number };
+  purchases: Sale[];
+}
+
+export interface Seller {
+  id: Uuid;
+  name: string;
+  phone: string | null;
+  isActive: boolean;
+  commissionType?: CommissionType; // solo con sales:commissions
+  commissionValue?: number;
+}
+
+export interface SaleOffer {
+  id: Uuid;
+  listPrice?: number; // solo con animals:read-price
+  notes: string | null;
+  offeredOn: DateOnly;
+  closedOn: DateOnly | null;
+  closeReason: OfferCloseReason | null;
+  animal: SaleAnimalRef & {
+    birthDate: DateOnly | null;
+    breed: string;
+    geneticCategory: GeneticCategory | null;
+    geneticCategoryConfirmed: boolean;
+    absidRegistry: string | null;
+  };
+  dam: Pick<SaleAnimalRef, 'id' | 'earTag' | 'name'> | null;
+  sire: Pick<SaleAnimalRef, 'id' | 'earTag' | 'name'> | null;
+  reservation: { id: Uuid; customer: NamedRef; expiresOn: DateOnly } | null;
+  age: AgeClassification | null;
+  lastWeight: { weighedAt: DateOnly; weightKg: number; isEstimated: boolean } | null;
+  adjustedWeights: Pick<GrowthProfile, 'weaning' | 'sixMonths' | 'yearling'>;
+  photo: { id: Uuid; thumbnailUrl: string; urlsExpireAt: string } | null;
+}
+
+export interface Reservation {
+  id: Uuid;
+  animal: SaleAnimalRef;
+  customer: NamedRef;
+  reservedOn: DateOnly;
+  expiresOn: DateOnly;
+  status: ReservationStatus;
+  saleId: Uuid | null;
+  notes: string | null;
+  cancelReason: string | null;
+}
+
+export interface Sale {
+  id: Uuid;
+  number: number;
+  status: SaleStatus;
+  channel: SaleChannel;
+  eventName: string | null;
+  customer: NamedRef;
+  seller: NamedRef | null;
+  soldOn: DateOnly;
+  dueOn: DateOnly | null;
+  notes: string | null;
+  animals: number;
+  collectionStatus: CollectionStatus | null; // null: anulada
+  overdue: boolean;
+  amounts?: { subtotal: number; discount: number; total: number; paid: number; balance: number };
+  /** Ausente: sin permiso. null: venta sin vendedor. */
+  commission?: { type: CommissionType; value: number; amount: number; paidOn: DateOnly | null } | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  createdBy: Uuid | null;
+}
+
+export interface SalePayment {
+  id: Uuid;
+  receiptNumber: number;
+  paidOn: DateOnly;
+  amount?: number;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  createdAt: string;
+}
+
+export interface SaleDetail extends Sale {
+  lines: { id: Uuid; animal: SaleAnimalRef; price?: number }[];
+  payments: SalePayment[];
+}
+
+export interface PaymentInput {
+  amount: number;
+  method: PaymentMethod;
+  paidOn?: DateOnly;
+  reference?: string | null;
+  notes?: string | null;
+}
+
+export interface CreateSaleInput {
+  channel?: SaleChannel;
+  eventName?: string | null; // obligatorio en FAIR y AUCTION
+  customerId: Uuid;
+  sellerId?: Uuid | null;
+  soldOn?: DateOnly;
+  dueOn?: DateOnly | null;
+  lines: { animalId: Uuid; price?: number }[];
+  discount?: number;
+  notes?: string | null;
+  payment?: PaymentInput;
+}
+export interface CreateSaleResult { sale: SaleDetail; warnings: string[] }
+
+export interface SalesGroup { sales: number; animals: number; amount: number; averagePrice: number }
+export interface SalesReport {
+  totals: SalesGroup & { collected: number; outstanding: number };
+  byMonth: (SalesGroup & { month: string })[]; // "2026-12"
+  byChannel: (SalesGroup & { channel: SaleChannel })[];
+  byEvent: (SalesGroup & { channel: SaleChannel; eventName: string })[];
+  byCustomer: (SalesGroup & { customer: NamedRef })[];
+  bySpecies: (SalesGroup & { species: Species })[];
+  byGeneticCategory: (SalesGroup & { geneticCategory: GeneticCategory | null })[];
+}
+
+export interface CommissionsReport {
+  totals: { pending: number; paid: number };
+  sellers: { seller: NamedRef; sales: number; pending: number; paid: number }[];
+  sales: Sale[];
+}
+
+export interface AnimalCommercial {
+  offer: { id: Uuid; offeredOn: DateOnly; notes: string | null; listPrice?: number } | null;
+  reservation: Reservation | null;
+  sale: Sale | null;
+}
+```
+
+Las etiquetas están en la [sección 5](#5-etiquetas-de-los-valores-fijos).
+
+### 23.3 Pantallas
+
+| Pantalla | Endpoint | Qué mostrar |
+| --- | --- | --- |
+| **Ventas** | `GET /sales` | Número, fecha, cliente, canal y evento, animales, total, saldo y estado de cobro (en rojo "Vencida" si `overdue`). Filtros: texto, período, canal, estado de cobro, vendedor, "Vencidas", anuladas. Botón "Nueva venta". |
+| **Nueva venta** | `POST /sales` | Ver 23.4. |
+| **Ficha de la venta** | `GET /sales/:id` | Cabecera, animales con su precio, subtotal, descuento, total, pagado y saldo; pagos con su recibo; comisión. Botones según 23.5. |
+| **Oferta** | `GET /sale-offers` | Tarjetas con foto, arete, nombre, edad, categoría de pista (`age.showCategory`), categoría genética, último peso, padres y precio. Etiqueta "Reservado para … hasta …". Acciones: editar precio, retirar, reservar, vender (selección múltiple → Nueva venta). |
+| **Poner en oferta** | `POST /sale-offers` | Selección de animales vivos con su precio (por defecto, el del animal). También como acción masiva en el listado de animales. |
+| **Catálogo PDF** | `GET /sale-offers/catalog.pdf` | Diálogo: título, especie, sexo, "Incluir precios", "Incluir reservados". |
+| **Reservas** | `GET /reservations` | Animal, cliente, vence, estado. Acciones en las activas: prorrogar, cancelar (con motivo), vender. |
+| **Clientes** | `GET /customers` | Lista con búsqueda; formulario; ficha con `summary` (compras, total, saldo) y sus ventas. Permita crear un cliente sin salir de Nueva venta o Reservar. |
+| **Vendedores y comisiones** | `GET /sellers`, `GET /sales/commissions` | Totales por pagar y pagadas, por vendedor, y el detalle de ventas con "Marcar como pagada" y "Quitar pago". Alta y edición de vendedores. |
+| **Reporte de ventas** | `GET /sales/report` | Totales, evolución mensual y desglose por canal, evento, cliente, especie y categoría genética. |
+
+### 23.4 Nueva venta
+
+1. **Datos:** cliente, canal, nombre del evento (solo en feria o remate), vendedor (activos), fecha.
+2. **Animales:** buscador de animales vivos (primero los que están en oferta). Precio por defecto: el de la oferta, luego el del animal; si no hay, es obligatorio escribirlo. Marque los reservados para otro cliente y no permita elegirlos.
+3. **Totales:** subtotal, descuento en Bs y total en vivo.
+4. **Pago:** "Paga todo", "Paga una parte" o "Paga después". Envíe `payment` en los dos primeros casos (exige `sales:collect`; sin ese permiso, ofrezca solo "Paga después"). Con saldo, pida la fecha límite (`dueOn`).
+5. **Al guardar:** muestre los `warnings` (p. ej. período de retiro) como aviso amarillo: la venta ya está guardada. Vaya a la ficha y ofrezca el recibo y el certificado de cada animal.
+
+`409`: un animal ya no está disponible o está reservado; muestre el mensaje y conserve el formulario. No se guardó nada. Deshabilite el botón mientras se envía, para no registrar la venta dos veces.
+
+### 23.5 Ficha de la venta
+
+- **Registrar pago** (`sales:collect` + `animals:read-price`): si hay saldo. Monto por defecto: el saldo. Después, abra el recibo.
+- **Recibo PDF:** por cada pago. Ábralo con `fetch` + blob, como el certificado (necesita el token).
+- **Anular pago:** pide el motivo. El pago sigue en la lista, tachado, con su motivo.
+- **Anular venta** (`sales:cancel`): pide el motivo y confirma "Los animales vuelven al inventario". Si tiene pagos vigentes o la comisión pagada, la API responde `409`: explique qué anular primero.
+- **Editar:** solo plazo y notas.
+- Una venta anulada muestra "Anulada" con su motivo, sin botones.
+
+### 23.6 Cambios en pantallas existentes
+
+- **Ficha del animal:** pida `GET /animals/:id/commercial` si el usuario tiene `sales:read`. Muestre "En oferta (Bs …)", "Reservado para …" o "Vendido: venta N.º …", con enlace. Acciones: Poner en oferta, Reservar, Vender.
+- **Registrar salida (12.5):** quite "Venta" de las opciones para quien tiene `sales:create` y envíelo a Nueva venta.
+- **"Corregir: volver a Vivo":** ocúltelo si el animal tiene `sale`; la API responde `409`. Ofrezca "Ver la venta".
+- **Actividad:** los `refs` agregan los tipos `customer`, `seller` y `sale`.
+
+---
+
+## 24. Orden sugerido de implementación
 
 1. **Base:** cliente HTTP con refresh ([sección 2](#2-cliente-http-tokens-refresh-y-errores)), tipos y etiquetas.
 2. **Autenticación:** login, cambio de contraseña obligatorio, sesión al recargar, logout, guard de rutas.
@@ -2543,6 +3022,8 @@ Tablero de solo lectura con los datos ya cargados. Detalle de cada respuesta en 
 16. **Reproducción:** formulario de monta con revisión en vivo, listado por estado, diagnóstico, parto con una fila por cría, pestaña en la ficha, indicadores, confirmación de categoría.
 17. **Notificaciones y controles:** campana con consulta cada 60 s, pantalla de controles con justificación (individual y múltiple), configuración, y por último el service worker con las notificaciones push.
 18. **Indicadores:** edad y crecimiento en la ficha del animal, causa de muerte en la salida, y el tablero ([sección 21](#21-módulo-indicadores)).
+19. **Ubicaciones y lotes:** catálogos, diálogo Mover, columnas y filtros en el listado, pestaña Movimientos y "Cargar corral o lote" en las operaciones masivas ([sección 22](#22-módulo-ubicaciones-y-lotes)).
+20. **Comercialización:** clientes, oferta y catálogo PDF, reservas, nueva venta, pagos con recibo, comisiones y reporte ([sección 23](#23-módulo-comercialización)).
 
 ### Checklist rápido
 
@@ -2569,4 +3050,10 @@ Tablero de solo lectura con los datos ya cargados. Detalle de cada respuesta en 
 - [ ] El permiso de notificaciones se pide solo al tocar el botón, y al cerrar sesión se borra la suscripción **antes** del token.
 - [ ] `sw.js` se sirve desde la raíz y sin caché.
 - [ ] Justificar peso o sanidad exige nueva fecha; en el destete se puede cerrar sin fecha.
+- [ ] La ubicación de un animal se cambia con `POST /movements`, nunca desde el formulario del animal.
+- [ ] El diálogo Mover distingue "No cambiar" (omitir el campo) de "Sacar" (`null`).
+- [ ] Vender se hace con `POST /sales`; "Registrar salida" ya no ofrece Venta a quien puede vender.
+- [ ] Los montos de ventas y ofertas son opcionales: sin permiso se oculta la columna, no se muestra 0.
+- [ ] Los `warnings` de la venta se muestran como aviso; un `409` conserva el formulario.
+- [ ] El recibo y el catálogo se abren con `fetch` + blob.
 - [ ] El registro de actividad muestra los ids con `refs` y los valores `"[oculto]"` tal cual, sin intentar mostrar la contraseña.

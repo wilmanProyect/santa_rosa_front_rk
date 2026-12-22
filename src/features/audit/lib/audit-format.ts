@@ -111,6 +111,54 @@ const FIELD_LABELS: Record<string, string> = {
   litter_type: 'Tipo de parto',
   born_alive: 'Nació vivo',
   offspring_id: 'Cría',
+  // Ubicaciones, lotes y movimientos
+  capacity: 'Capacidad',
+  purpose: 'Uso / propósito',
+  location_id: 'Ubicación',
+  group_id: 'Lote',
+  entered_on: 'Ingreso',
+  left_on: 'Salida',
+  closed_by_exit: 'Cerrado por la salida del animal',
+  opened_on: 'Apertura',
+  closed_on: 'Cierre',
+  // Comercialización
+  document_type: 'Tipo de documento',
+  document_number: 'N.º de documento',
+  contact_name: 'Persona de contacto',
+  locality: 'Localidad',
+  commission_type: 'Tipo de comisión',
+  commission_value: 'Valor de la comisión',
+  commission_amount: 'Comisión (Bs)',
+  currency: 'Moneda',
+  exchange_rate: 'Tipo de cambio',
+  applied_amount: 'Descontado del saldo',
+  rate: 'Bs por dólar',
+  date: 'Fecha',
+  commission_paid_on: 'Comisión pagada el',
+  list_price: 'Precio de lista',
+  offered_on: 'En oferta desde',
+  close_reason: 'Motivo del cierre',
+  number: 'N.º de venta',
+  channel: 'Canal',
+  event_name: 'Feria o remate',
+  customer_id: 'Cliente',
+  seller_id: 'Vendedor',
+  sale_id: 'Venta',
+  sold_on: 'Fecha de la venta',
+  due_on: 'Fecha límite de pago',
+  discount: 'Descuento',
+  cancelled_at: 'Anulada el',
+  cancelled_by: 'Anulada por',
+  cancel_reason: 'Motivo de la anulación',
+  receipt_number: 'N.º de recibo',
+  paid_on: 'Fecha del pago',
+  amount: 'Monto',
+  reference: 'Referencia',
+  voided_at: 'Anulado el',
+  voided_by: 'Anulado por',
+  void_reason: 'Motivo de la anulación',
+  reserved_on: 'Reservado el',
+  expires_on: 'Reservado hasta',
   // Catálogos y productos
   active_ingredient: 'Principio activo',
   default_route: 'Vía habitual',
@@ -216,6 +264,18 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     UNKNOWN: 'Desconocida',
     OTHER: 'Otra',
   },
+  purpose: {
+    GENERAL: 'General',
+    BREEDING: 'Servicio (monta)',
+    MATERNITY: 'Parición',
+    REARING: 'Recría',
+    FATTENING: 'Engorde',
+    SALE: 'Venta',
+    QUARANTINE: 'Cuarentena',
+    INFIRMARY: 'Enfermería',
+  },
+  'locations.type': { CORRAL: 'Corral', PADDOCK: 'Potrero', SHED: 'Galpón', OTHER: 'Otro' },
+  'animal_groups.status': { OPEN: 'Abierto', CLOSED: 'Cerrado' },
   'animal_weighings.type': {
     BIRTH: 'Nacimiento',
     WEANING: 'Destete',
@@ -281,6 +341,25 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     QUADRUPLETS: 'Cuatrillizos',
   },
   control_type: { WEANING: 'Destete', WEIGHING: 'Control de peso', HEALTH: 'Control sanitario' },
+  'customers.type': { PERSON: 'Persona', FARM: 'Cabaña o empresa' },
+  document_type: { CI: 'CI', NIT: 'NIT', OTHER: 'Otro' },
+  commission_type: { PERCENT: 'Porcentaje de la venta', FIXED: 'Monto fijo por venta' },
+  channel: { DIRECT: 'Venta directa', FAIR: 'Feria', AUCTION: 'Remate' },
+  currency: { BOB: 'Bolivianos (Bs)', USD: 'Dólares (USD)' },
+  close_reason: { WITHDRAWN: 'Retirado de la oferta', SOLD: 'Vendido', EXITED: 'Salió de la cabaña' },
+  'sale_payments.method': {
+    CASH: 'Efectivo',
+    TRANSFER: 'Transferencia bancaria',
+    QR: 'Pago por QR',
+    CHECK: 'Cheque',
+    OTHER: 'Otro',
+  },
+  'animal_reservations.status': {
+    ACTIVE: 'Activa',
+    FULFILLED: 'Vendido',
+    CANCELLED: 'Cancelada',
+    EXPIRED: 'Vencida',
+  },
   'users.status': { ACTIVE: 'Activo', INACTIVE: 'De baja' },
   inactive_reason: {
     RESIGNATION: 'Renuncia',
@@ -300,6 +379,11 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   entity_type: { ANIMAL: 'Animal', BIRTH: 'Parto', BREEDING_SERVICE: 'Monta' },
 }
 
+/** Montos siempre en bolivianos. */
+const MONEY_FIELDS = new Set(['price', 'commission_amount'])
+/** Montos de ventas y ofertas: pueden estar en dólares (la moneda va en su propio campo). */
+const AMOUNT_FIELDS = new Set(['list_price', 'amount', 'discount', 'applied_amount'])
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 
@@ -312,7 +396,9 @@ export function formatAuditValue(
 ): string {
   if (value === null || value === undefined || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Sí' : 'No'
-  if (typeof value === 'number' && field === 'price') return formatBs(value)
+  if (typeof value === 'number' && MONEY_FIELDS.has(field) && entity !== 'sale_lines') return formatBs(value)
+  if (typeof value === 'number' && (AMOUNT_FIELDS.has(field) || MONEY_FIELDS.has(field)))
+    return formatBs(value).replace('Bs ', '')
   if (typeof value === 'number') return value.toLocaleString('es-BO', { maximumFractionDigits: 4 })
   if (Array.isArray(value)) {
     return value.length === 0

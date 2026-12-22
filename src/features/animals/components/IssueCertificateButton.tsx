@@ -8,7 +8,7 @@ import type { AnimalDetail } from '../types/animal.types'
  * Emite el certificado del animal (PDF generado por el backend). Cada emisión lleva un
  * número nuevo y los datos vigentes; no se guarda, así que se puede volver a emitir.
  */
-export function IssueCertificateButton({ animal }: { animal: AnimalDetail }) {
+export function IssueCertificateButton({ animal }: { animal: Pick<AnimalDetail, 'id' | 'earTag'> }) {
   const toast = useToast()
   const [busy, setBusy] = useState<'open' | 'download' | null>(null)
 

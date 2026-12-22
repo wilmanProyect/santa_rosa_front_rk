@@ -1098,3 +1098,55 @@ a.table__primary:hover {
   border-color: var(--color-warning);
   background: var(--color-warning-soft);
 }
+
+/* Selección múltiple en tablas (controles, animales, ubicaciones y lotes) */
+.table__check {
+  width: 40px;
+  text-align: center;
+}
+.table tr.is-selected td {
+  background: var(--color-primary-soft);
+}
+
+/* Barra que aparece con filas seleccionadas. */
+.selection-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--color-primary-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Ubicación actual del animal (cabecera de la ficha) */
+.placement-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.placement-summary .icon {
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+
+/* "Cargar corral o lote" (jornada de pesaje, aplicación sanitaria masiva) */
+.load-placement {
+  display: flex;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.load-placement .field {
+  flex: 1 1 240px;
+  max-width: 360px;
+}

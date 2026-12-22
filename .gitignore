@@ -28,3 +28,6 @@ dist-ssr
 .env.local
 
 docs/Manual-Cabaña-Santa-Rosa*.pdf
+
+# Grafo de código generado por graphify
+graphify-out/

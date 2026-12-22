@@ -29,7 +29,14 @@ import { IssueCertificateButton } from '../components/IssueCertificateButton'
 import { PhotoGallery } from '../components/photos/PhotoGallery'
 import { WeighingsPanel } from '../components/weighings/WeighingsPanel'
 import { useAnimal, useDeleteAnimal } from '../hooks/useAnimals'
-import { formatAgeStage, formatAgeSummary, formatAgeValue, formatShowCategory } from '../lib/animal-age'
+import {
+  formatAgeStage,
+  formatAgeSummary,
+  formatAgeValue,
+  formatPeak,
+  formatPeakRange,
+  formatShowCategory,
+} from '../lib/animal-age'
 import { animalLabel } from '../lib/animal-label'
 import { ANIMALS_ROUTES } from '../routes'
 import {
@@ -64,9 +71,27 @@ interface AnimalDetailPageProps {
   extraTabs?: AnimalExtraTab[]
   /** Bloques que otros módulos agregan al final de la pestaña "Datos" (p. ej. controles justificados). */
   dataSections?: (animal: AnimalDetail) => ReactNode
+  /** Línea extra de la cabecera (p. ej. corral y lote actuales). */
+  headerInfo?: (animal: AnimalDetail) => ReactNode
+  /** Botones extra de la cabecera (p. ej. Mover). */
+  headerActions?: (animal: AnimalDetail) => ReactNode
+  /** Ir a registrar la venta. Con ella, "Registrar salida" ya no ofrece "Vendido". */
+  onSell?: (animal: AnimalDetail) => void
+  /**
+   * Enlace a la venta vigente del animal. Con ella no se puede corregir la salida a mano (la API
+   * responde 409): hay que anular la venta.
+   */
+  saleLink?: ReactNode
 }
 
-export function AnimalDetailPage({ extraTabs = [], dataSections }: AnimalDetailPageProps) {
+export function AnimalDetailPage({
+  extraTabs = [],
+  dataSections,
+  headerInfo,
+  headerActions,
+  onSell,
+  saleLink,
+}: AnimalDetailPageProps) {
   const { animalId } = useParams()
   const { data: animal, isPending, isError, error } = useAnimal(animalId)
 
@@ -79,7 +104,17 @@ export function AnimalDetailPage({ extraTabs = [], dataSections }: AnimalDetailP
     )
   }
   if (isPending) return <Spinner />
-  return <AnimalDetailView animal={animal} extraTabs={extraTabs} dataSections={dataSections} />
+  return (
+    <AnimalDetailView
+      animal={animal}
+      extraTabs={extraTabs}
+      dataSections={dataSections}
+      headerInfo={headerInfo}
+      headerActions={headerActions}
+      onSell={onSell}
+      saleLink={saleLink}
+    />
+  )
 }
 
 function BackLink({ external }: { external?: boolean }) {
@@ -94,11 +129,11 @@ function AnimalDetailView({
   animal,
   extraTabs,
   dataSections,
-}: {
-  animal: AnimalDetail
-  extraTabs: AnimalExtraTab[]
-  dataSections?: (animal: AnimalDetail) => ReactNode
-}) {
+  headerInfo,
+  headerActions,
+  onSell,
+  saleLink,
+}: Omit<AnimalDetailPageProps, 'extraTabs'> & { animal: AnimalDetail; extraTabs: AnimalExtraTab[] }) {
   const { can } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
@@ -135,6 +170,7 @@ function AnimalDetailView({
                   {formatAgeSummary(animal.age, animal.species, hasLeft(animal))}
                 </span>
               </span>
+              {headerInfo && <span className="row" style={{ marginTop: 6 }}>{headerInfo(animal)}</span>}
             </span>
           </span>
         }
@@ -148,6 +184,7 @@ function AnimalDetailView({
             {can(PERMISSIONS.ANIMALS_ISSUE_CERTIFICATE) && !animal.isExternal && (
               <IssueCertificateButton animal={animal} />
             )}
+            {headerActions?.(animal)}
             {canChangeStatus && alive && (
               <Button variant="secondary" icon="exit" onClick={() => setDialog('status')}>
                 Registrar salida
@@ -181,7 +218,8 @@ function AnimalDetailView({
               )}
               {animal.statusReason && <div>{animal.statusReason}</div>}
             </div>
-            {canChangeStatus && (
+            {saleLink}
+            {canChangeStatus && !saleLink && (
               <Button variant="secondary" size="sm" onClick={() => setDialog('status')}>
                 Corregir: volver a Vivo
               </Button>
@@ -233,7 +271,12 @@ function AnimalDetailView({
       {tab === 'pesajes' && <WeighingsPanel animal={animal} />}
       {visibleExtra.find((t) => t.id === tab)?.render(animal)}
 
-      <ChangeAnimalStatusDialog open={dialog === 'status'} animal={animal} onClose={() => setDialog(null)} />
+      <ChangeAnimalStatusDialog
+        open={dialog === 'status'}
+        animal={animal}
+        onClose={() => setDialog(null)}
+        onSell={onSell && (() => onSell(animal))}
+      />
       <ConfirmDialog
         open={dialog === 'delete'}
         title="Eliminar animal"
@@ -409,6 +452,18 @@ function GrowthCard({ animal }: { animal: AnimalDetail }) {
       <DataItem
         label="Ganancia del destete a los 6 meses"
         value={growth.postWeaningDailyGainG !== null && `${growth.postWeaningDailyGainG} g/día`}
+      />
+      <DataItem
+        label="Pico de crecimiento"
+        value={
+          growth.peak ? (
+            <span title={formatPeakRange(growth.peak)}>{formatPeak(growth.peak)}</span>
+          ) : (
+            <span className="muted" title="Hacen falta al menos dos pesajes">
+              —
+            </span>
+          )
+        }
       />
     </Card>
   )

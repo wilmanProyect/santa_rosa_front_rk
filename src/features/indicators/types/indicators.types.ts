@@ -5,6 +5,7 @@ import type {
   DeathCause,
   EntryOrigin,
   GeneticCategory,
+  GrowthPeak,
   Sex,
   ShowCategory,
   Species,
@@ -88,6 +89,10 @@ export interface GrowthStats {
   yearlingWeightKg: NumberStats
   preWeaningDailyGainG: NumberStats
   postWeaningDailyGainG: NumberStats
+  /** g/día en el pico de cada animal. */
+  peakDailyGainG: NumberStats
+  /** Edad (días) en que cada animal tuvo su pico. */
+  peakAgeDays: NumberStats
 }
 
 export type BirthType = 'SINGLE' | 'TWIN' | 'TRIPLE_OR_MORE' | 'UNKNOWN'
@@ -113,6 +118,16 @@ export interface GrowthAnimal {
   yearling: AdjustedWeight | null
   preWeaningDailyGainG: number | null
   postWeaningDailyGainG: number | null
+  peak: GrowthPeak | null
+}
+
+/** Etapa en que los animales tuvieron su pico de crecimiento. */
+export interface PeakByStage {
+  stage: AgeStage
+  animals: number
+  /** % sobre los animales con pico (ya viene en %, 1 decimal). */
+  share: number | null
+  meanDailyGainG: number | null
 }
 
 export interface GrowthIndicators {
@@ -124,6 +139,8 @@ export interface GrowthIndicators {
   byBirthType: (GrowthStats & { birthType: BirthType })[]
   /** De mayor a menor peso al destete; `sire: null`: sin padre. */
   bySire: (GrowthStats & { sire: SireRef | null })[]
+  /** En orden de edad; solo etapas con animales. */
+  peakByStage: PeakByStage[]
   animals: GrowthAnimal[]
 }
 

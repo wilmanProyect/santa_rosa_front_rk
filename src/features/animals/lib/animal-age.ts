@@ -4,6 +4,7 @@ import {
   DENTITION_LABELS,
   SHOW_CATEGORY_LABELS,
   type AgeClassification,
+  type GrowthPeak,
   type Species,
 } from '../types/animal.types'
 
@@ -44,4 +45,27 @@ export function formatAgeSummary(age: AgeClassification | null, species: Species
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+const daysText = (days: number) => `${days} ${days === 1 ? 'día' : 'días'}`
+
+/**
+ * Edad del pico: "44 días (1 mes, lactante)". Sin meses o sin etapa, solo los días.
+ */
+export function formatPeakAge(peak: Pick<GrowthPeak, 'ageDays' | 'ageMonths' | 'stage'>): string {
+  const { ageDays, ageMonths, stage } = peak
+  if (ageMonths === null || stage === null) return daysText(ageDays)
+  const stageText = AGE_STAGE_LABELS[stage].toLowerCase()
+  if (ageMonths < 1) return `${daysText(ageDays)} (${stageText})`
+  return `${daysText(ageDays)} (${ageMonths} ${ageMonths === 1 ? 'mes' : 'meses'}, ${stageText})`
+}
+
+/** "245 g/día a los 44 días (1 mes, lactante)". */
+export function formatPeak(peak: GrowthPeak): string {
+  return `${peak.dailyGainG.toLocaleString('es-BO')} g/día a los ${formatPeakAge(peak)}`
+}
+
+/** Tramo del pico, para el tooltip: "Entre los 28 y los 59 días de edad". */
+export function formatPeakRange(peak: Pick<GrowthPeak, 'fromAgeDays' | 'toAgeDays'>): string {
+  return `Entre los ${peak.fromAgeDays} y los ${peak.toAgeDays} días de edad`
 }

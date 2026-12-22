@@ -25,6 +25,13 @@
   color: var(--color-muted);
 }
 
+.ind-subtitle {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
 /* Tarjetas de cifras */
 .ind-tiles {
   display: grid;

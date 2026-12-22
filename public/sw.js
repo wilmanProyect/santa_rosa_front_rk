@@ -5,10 +5,15 @@
 const ROUTES = {
   BREEDING_SERVICE: (t) => `/reproduccion/montas/${t.id}`,
   CONTROLS: (t) => `/controles?tipo=${t.filter ?? 'WEANING'}`,
+  LOCATION: (t) => `/ubicaciones/${t.id}`,
+  ANIMAL_GROUP: (t) => `/lotes/${t.id}`,
 }
 
+/** Destinos que necesitan un id para armar la URL. */
+const NEEDS_ID = ['BREEDING_SERVICE', 'LOCATION', 'ANIMAL_GROUP']
+
 const urlFor = (target) =>
-  target && ROUTES[target.type] && (target.type !== 'BREEDING_SERVICE' || target.id)
+  target && ROUTES[target.type] && (!NEEDS_ID.includes(target.type) || target.id)
     ? ROUTES[target.type](target)
     : '/notificaciones'
 

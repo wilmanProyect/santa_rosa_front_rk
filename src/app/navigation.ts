@@ -5,9 +5,11 @@ import { BACKUPS_ROUTES } from '@/features/backups'
 import { CONTROLS_ROUTES } from '@/features/controls'
 import { HEALTH_ROUTES } from '@/features/health'
 import { INDICATORS_ROUTES } from '@/features/indicators'
+import { LOCATIONS_ROUTES } from '@/features/locations'
 import { REPRODUCTION_ROUTES } from '@/features/reproduction'
 import { REVIEWS_ROUTES } from '@/features/reviews'
 import { ROLES_ROUTES } from '@/features/roles'
+import { SALES_ROUTES } from '@/features/sales'
 import { USERS_ROUTES } from '@/features/users'
 import { PERMISSIONS } from '@/shared/config/permissions'
 import type { NavItem } from '@/shared/types/navigation.types'
@@ -21,6 +23,15 @@ export const NAVIGATION: NavItem[] = [
     description: 'Inventario de ovinos y caprinos, genealogía y fotos.',
     icon: 'animal',
     group: 'Ganado',
+    permissions: [PERMISSIONS.ANIMALS_READ],
+  },
+  {
+    to: LOCATIONS_ROUTES.locations,
+    label: 'Ubicaciones y lotes',
+    description: 'Corrales, potreros y lotes de manejo: quién está dónde y sus movimientos.',
+    icon: 'pin',
+    group: 'Ganado',
+    alsoActiveOn: [LOCATIONS_ROUTES.groups],
     permissions: [PERMISSIONS.ANIMALS_READ],
   },
   {
@@ -95,6 +106,55 @@ export const NAVIGATION: NavItem[] = [
     icon: 'chart',
     group: 'Reproducción',
     permissions: [PERMISSIONS.REPRODUCTION_READ],
+  },
+  {
+    to: SALES_ROUTES.list,
+    label: 'Ventas',
+    description: 'Ventas de animales, pagos con su recibo y saldos por cobrar.',
+    icon: 'cart',
+    group: 'Comercialización',
+    permissions: [PERMISSIONS.SALES_READ],
+  },
+  {
+    to: SALES_ROUTES.offers,
+    label: 'Oferta y reservas',
+    description: 'Animales publicados con su precio, catálogo en PDF y animales apartados.',
+    icon: 'tag',
+    group: 'Comercialización',
+    alsoActiveOn: [SALES_ROUTES.reservations],
+    permissions: [PERMISSIONS.SALES_READ],
+  },
+  {
+    to: SALES_ROUTES.customers,
+    label: 'Clientes',
+    description: 'Personas y cabañas que compran, sus compras y lo que deben.',
+    icon: 'users',
+    group: 'Comercialización',
+    permissions: [PERMISSIONS.SALES_READ],
+  },
+  {
+    to: SALES_ROUTES.commissions,
+    label: 'Vendedores y comisiones',
+    description: 'Vendedores, su comisión y lo que falta pagarles.',
+    icon: 'user',
+    group: 'Comercialización',
+    permissions: [PERMISSIONS.SALES_READ, PERMISSIONS.SALES_COMMISSIONS],
+  },
+  {
+    to: SALES_ROUTES.exchangeRates,
+    label: 'Tipo de cambio',
+    description: 'Bolivianos por dólar de cada día, para vender y cobrar en dólares.',
+    icon: 'dollar',
+    group: 'Comercialización',
+    permissions: [],
+  },
+  {
+    to: SALES_ROUTES.report,
+    label: 'Reporte de ventas',
+    description: 'Ingresos por mes, canal, evento, cliente, especie y categoría.',
+    icon: 'chart',
+    group: 'Comercialización',
+    permissions: [PERMISSIONS.SALES_READ, PERMISSIONS.ANIMALS_READ_PRICE],
   },
   {
     to: INDICATORS_ROUTES.dashboard,

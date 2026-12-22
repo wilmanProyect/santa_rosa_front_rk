@@ -68,7 +68,7 @@ export interface AuditEntry {
 }
 
 export interface AuditRef {
-  type: 'animal' | 'breed' | 'color' | 'area' | 'product' | 'role' | 'permission' | 'user'
+  type: 'animal' | 'breed' | 'color' | 'area' | 'product' | 'role' | 'permission' | 'user' | 'customer' | 'seller' | 'sale'
   label: string
 }
 

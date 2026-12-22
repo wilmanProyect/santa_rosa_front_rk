@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { formatDate, formatKg } from '@/shared/lib/format'
-import { WEIGHING_TYPE_LABELS, type Weighing } from '../../types/animal.types'
+import { addDaysIso, formatDate, formatKg } from '@/shared/lib/format'
+import { formatPeakRange } from '../../lib/animal-age'
+import { WEIGHING_TYPE_LABELS, type GrowthPeak, type Weighing } from '../../types/animal.types'
 
 const HEIGHT = 240
 const PAD = { top: 16, right: 20, bottom: 30, left: 52 }
@@ -25,8 +26,17 @@ const monthFormat = new Intl.DateTimeFormat('es-BO', { month: 'short', year: '2-
 /**
  * Curva de crecimiento: peso en el tiempo. Una sola serie (sin leyenda; el título la nombra),
  * con crosshair y tooltip al pasar el mouse. Los pesos estimados van con marcador hueco.
+ * Con `peak` y `birthDate`, resalta el tramo de mayor ganancia diaria (fecha = nacimiento + edad).
  */
-export function GrowthChart({ weighings }: { weighings: Weighing[] }) {
+export function GrowthChart({
+  weighings,
+  birthDate = null,
+  peak = null,
+}: {
+  weighings: Weighing[]
+  birthDate?: string | null
+  peak?: GrowthPeak | null
+}) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
   const [hover, setHover] = useState<number | null>(null)
@@ -62,6 +72,22 @@ export function GrowthChart({ weighings }: { weighings: Weighing[] }) {
   const xTicks = Array.from({ length: xTickCount }, (_, i) => tMin + ((tMax - tMin) * i) / (xTickCount - 1))
 
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(times[i])},${y(p.weightKg)}`).join(' ')
+
+  // Tramo del pico: banda de fondo entre los dos pesajes y el segmento de la línea en otro color.
+  const peakBand = (() => {
+    if (!peak || !birthDate) return null
+    const from = Math.max(toTime(addDaysIso(birthDate, peak.fromAgeDays)), tMin)
+    const to = Math.min(toTime(addDaysIso(birthDate, peak.toAgeDays)), tMax)
+    if (to < from) return null
+    const inside = points
+      .map((p, i) => ({ p, t: times[i] }))
+      .filter(({ t }) => t >= from && t <= to)
+    const segment =
+      inside.length >= 2
+        ? inside.map(({ p, t }, i) => `${i === 0 ? 'M' : 'L'}${x(t)},${y(p.weightKg)}`).join(' ')
+        : null
+    return { x1: x(from), x2: x(to), segment }
+  })()
   const active = hover !== null ? points[hover] : null
 
   function handleMove(event: MouseEvent<SVGRectElement>) {
@@ -97,6 +123,28 @@ export function GrowthChart({ weighings }: { weighings: Weighing[] }) {
           </text>
         ))}
 
+        {peakBand && peak && (
+          <g>
+            <title>{formatPeakRange(peak)}</title>
+            <rect
+              className="growth-chart__peak-band"
+              x={peakBand.x1 - 4}
+              y={PAD.top}
+              width={Math.max(peakBand.x2 - peakBand.x1, 0) + 8}
+              height={innerH}
+              rx={4}
+            />
+            <text
+              className="growth-chart__peak-label"
+              x={Math.min(Math.max((peakBand.x1 + peakBand.x2) / 2, PAD.left + 50), width - PAD.right - 50)}
+              y={PAD.top + 12}
+              textAnchor="middle"
+            >
+              Pico: {peak.dailyGainG.toLocaleString('es-BO')} g/día
+            </text>
+          </g>
+        )}
+
         {/* Crosshair */}
         {active && (
           <line
@@ -109,6 +157,7 @@ export function GrowthChart({ weighings }: { weighings: Weighing[] }) {
         )}
 
         <path className="growth-chart__line" d={path} />
+        {peakBand?.segment && <path className="growth-chart__line growth-chart__line--peak" d={peakBand.segment} />}
         {points.map((p, i) => (
           <circle
             key={p.id}
@@ -152,6 +201,13 @@ export function GrowthChart({ weighings }: { weighings: Weighing[] }) {
             </div>
           )}
         </div>
+      )}
+
+      {peakBand && peak && (
+        <p className="growth-chart__note">
+          <span className="growth-chart__key growth-chart__key--peak" aria-hidden="true" /> Pico de crecimiento:{' '}
+          {peak.dailyGainG.toLocaleString('es-BO')} g/día, {formatPeakRange(peak).toLowerCase()}.
+        </p>
       )}
 
       {points.some((p) => p.isEstimated) && (

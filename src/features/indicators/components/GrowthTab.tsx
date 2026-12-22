@@ -1,11 +1,22 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ANIMALS_ROUTES, SEX_LABELS, animalLabel, type AdjustedWeight, type Sex, type Species } from '@/features/animals'
+import {
+  AGE_STAGE_LABELS,
+  ANIMALS_ROUTES,
+  SEX_LABELS,
+  animalLabel,
+  formatPeakAge,
+  formatPeakRange,
+  type AdjustedWeight,
+  type GrowthPeak,
+  type Sex,
+  type Species,
+} from '@/features/animals'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatDate } from '@/shared/lib/format'
 import { Alert, SelectField, Spinner } from '@/shared/ui'
 import { useGrowthIndicators } from '../hooks/useIndicators'
-import { formatNumber, formatWithUnit } from '../lib/indicators-format'
+import { formatNumber, formatPercent, formatWithUnit } from '../lib/indicators-format'
 import {
   BIRTH_TYPE_LABELS,
   type GrowthAnimal,
@@ -13,7 +24,7 @@ import {
   type GrowthStats,
   type NumberStats,
 } from '../types/indicators.types'
-import { ChartCard, StatTiles } from './charts'
+import { BarList, ChartCard, StatTiles } from './charts'
 import { DateRange, validateDateRange } from './DateRange'
 
 /** Crecimiento de los animales nacidos en el período (la especie es obligatoria). */
@@ -83,6 +94,8 @@ function GrowthView({ data, busy }: { data: GrowthIndicators; busy: boolean }) {
         ]}
       />
 
+      <PeakCard data={data} />
+
       <div className="ind-grid">
         <GroupTable
           title="Por sexo"
@@ -115,6 +128,61 @@ function GrowthView({ data, busy }: { data: GrowthIndicators; busy: boolean }) {
 
       <AnimalsTable animals={data.animals} />
     </div>
+  )
+}
+
+/** Días a meses aproximados: 52 → "~1,7 meses". */
+const approxMonths = (days: number) => {
+  const months = days / 30.4
+  return `~${formatNumber(months)} ${Math.round(months * 10) === 10 ? 'mes' : 'meses'}`
+}
+
+/** Pico de crecimiento del rebaño: cuánto y a qué edad crecen más los animales. */
+function PeakCard({ data }: { data: GrowthIndicators }) {
+  const { peakDailyGainG: gain, peakAgeDays: age } = data.summary
+  const hasPeak = gain.n > 0 && data.peakByStage.length > 0
+  return (
+    <ChartCard
+      title="Pico de crecimiento"
+      description="¿A qué edad crece más el rebaño? Tramo entre pesajes con la mayor ganancia diaria de cada animal."
+    >
+      {!hasPeak ? (
+        <div className="empty">Ningún animal tiene dos pesajes con ganancia de peso: todavía no hay pico que mostrar.</div>
+      ) : (
+        <div className="stack">
+          <StatTiles
+            tiles={[
+              {
+                label: 'Ganancia media en el pico',
+                value: formatWithUnit(gain.mean, 'g/día', 0),
+                detail: `sobre ${gain.n} ${gain.n === 1 ? 'animal' : 'animales'} · ${formatNumber(gain.min, 0)}–${formatNumber(gain.max, 0)}`,
+              },
+              {
+                label: 'Edad media del pico',
+                value: age.mean === null ? '—' : `${formatNumber(age.mean, 0)} días`,
+                detail:
+                  age.mean === null
+                    ? 'sin datos'
+                    : `${approxMonths(age.mean)} · entre ${formatNumber(age.min, 0)} y ${formatNumber(age.max, 0)} días`,
+              },
+            ]}
+          />
+          <div>
+            <h3 className="ind-subtitle">Etapa en que tuvieron su pico</h3>
+            <BarList
+              label="Porcentaje de animales según la etapa en que tuvieron su pico de crecimiento"
+              rows={data.peakByStage.map((r) => ({
+                key: r.stage,
+                label: AGE_STAGE_LABELS[r.stage],
+                value: r.share ?? 0,
+                valueText: formatPercent(r.share),
+                tip: `${AGE_STAGE_LABELS[r.stage]}: ${r.animals} ${r.animals === 1 ? 'animal' : 'animales'} (${formatPercent(r.share)}) · ganancia media ${formatWithUnit(r.meanDailyGainG, 'g/día', 0)}`,
+              }))}
+            />
+          </div>
+        </div>
+      )}
+    </ChartCard>
   )
 }
 
@@ -153,12 +221,13 @@ function GroupTable({
               <th className="num">Año (kg)</th>
               <th className="num">g/día pre</th>
               <th className="num">g/día post</th>
+              <th className="num">Pico (g/día)</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="table__empty">
+                <td colSpan={9} className="table__empty">
                   <div className="empty">Sin datos.</div>
                 </td>
               </tr>
@@ -173,6 +242,7 @@ function GroupTable({
                 <StatCell stats={r.stats.yearlingWeightKg} />
                 <StatCell stats={r.stats.preWeaningDailyGainG} decimals={0} />
                 <StatCell stats={r.stats.postWeaningDailyGainG} decimals={0} />
+                <StatCell stats={r.stats.peakDailyGainG} decimals={0} />
               </tr>
             ))}
           </tbody>
@@ -192,6 +262,8 @@ type SortKey =
   | 'yearling'
   | 'preWeaningDailyGainG'
   | 'postWeaningDailyGainG'
+  | 'peakGain'
+  | 'peakAge'
 
 const SORT_VALUE: Record<SortKey, (a: GrowthAnimal) => string | number | null> = {
   animal: (a) => animalLabel(a).toLowerCase(),
@@ -202,6 +274,8 @@ const SORT_VALUE: Record<SortKey, (a: GrowthAnimal) => string | number | null> =
   yearling: (a) => a.yearling?.weightKg ?? null,
   preWeaningDailyGainG: (a) => a.preWeaningDailyGainG,
   postWeaningDailyGainG: (a) => a.postWeaningDailyGainG,
+  peakGain: (a) => a.peak?.dailyGainG ?? null,
+  peakAge: (a) => a.peak?.ageDays ?? null,
 }
 
 const METHOD_MARK: Record<AdjustedWeight['method'], { mark: string; title: string }> = {
@@ -219,6 +293,12 @@ function WeightCell({ weight }: { weight: AdjustedWeight | null }) {
       {mark && <sup className="muted"> {mark}</sup>}
     </td>
   )
+}
+
+/** Edad del pico; el tramo va en el tooltip. Sin pico: "—", nunca 0. */
+function PeakAgeCell({ peak }: { peak: GrowthPeak | null }) {
+  if (!peak) return <td className="muted">—</td>
+  return <td title={formatPeakRange(peak)}>{formatPeakAge(peak)}</td>
 }
 
 function AnimalsTable({ animals }: { animals: GrowthAnimal[] }) {
@@ -280,12 +360,14 @@ function AnimalsTable({ animals }: { animals: GrowthAnimal[] }) {
               {header('yearling', 'Año')}
               {header('preWeaningDailyGainG', 'g/día pre')}
               {header('postWeaningDailyGainG', 'g/día post')}
+              {header('peakGain', 'Pico (g/día)')}
+              {header('peakAge', 'Edad del pico', false)}
             </tr>
           </thead>
           <tbody>
             {sorted.length === 0 && (
               <tr>
-                <td colSpan={11} className="table__empty">
+                <td colSpan={13} className="table__empty">
                   <div className="empty">No hay animales nacidos en el período.</div>
                 </td>
               </tr>
@@ -307,6 +389,8 @@ function AnimalsTable({ animals }: { animals: GrowthAnimal[] }) {
                 <WeightCell weight={a.yearling} />
                 <td className="num">{formatNumber(a.preWeaningDailyGainG, 0)}</td>
                 <td className="num">{formatNumber(a.postWeaningDailyGainG, 0)}</td>
+                <td className="num">{formatNumber(a.peak?.dailyGainG, 0)}</td>
+                <PeakAgeCell peak={a.peak} />
               </tr>
             ))}
           </tbody>

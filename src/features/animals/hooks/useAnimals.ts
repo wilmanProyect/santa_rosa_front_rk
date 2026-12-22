@@ -103,6 +103,8 @@ export function useChangeAnimalStatus() {
         onChanged(animal),
         queryClient.invalidateQueries({ queryKey: REPRODUCTION_KEY }),
         queryClient.invalidateQueries({ queryKey: REMINDERS_KEY }),
+        // La salida cierra su oferta y su reserva.
+        queryClient.invalidateQueries({ queryKey: ['sales'] }),
         // Un animal que sale del inventario deja de tener controles.
         queryClient.invalidateQueries({ queryKey: ['controls'] }),
       ]),
@@ -115,7 +117,10 @@ export function useDeleteAnimal() {
     mutationFn: (id: string) => animalsApi.remove(id),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: animalsKeys.detail(id) })
-      return queryClient.invalidateQueries({ queryKey: animalsKeys.lists })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: animalsKeys.lists }),
+        queryClient.invalidateQueries({ queryKey: ['sales'] }),
+      ])
     },
   })
 }

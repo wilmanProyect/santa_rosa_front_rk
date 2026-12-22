@@ -1,16 +1,9 @@
 import { createBrowserRouter } from 'react-router'
-import {
-  AnimalFormPage,
-  AnimalsPage,
-  ANIMALS_ROUTES,
-  CatalogsPage,
-  WeighingBatchPage,
-} from '@/features/animals'
+import { AnimalFormPage, ANIMALS_ROUTES, CatalogsPage } from '@/features/animals'
 import { AreasPage, AREAS_ROUTES } from '@/features/areas'
 import { AUDIT_ROUTES, AuditPage } from '@/features/audit'
 import { BackupsPage, BACKUPS_ROUTES } from '@/features/backups'
 import {
-  HealthBatchPage,
   HealthEventPage,
   HealthRecordsPage,
   HEALTH_ROUTES,
@@ -26,6 +19,13 @@ import {
 } from '@/features/auth'
 import { ControlsPage, CONTROLS_ROUTES } from '@/features/controls'
 import { IndicatorsPage, INDICATORS_ROUTES } from '@/features/indicators'
+import {
+  AnimalGroupDetailPage,
+  AnimalGroupsPage,
+  LocationDetailPage,
+  LocationsPage,
+  LOCATIONS_ROUTES,
+} from '@/features/locations'
 import { DashboardPage } from '@/features/dashboard'
 import {
   BirthDetailPage,
@@ -40,12 +40,27 @@ import {
 import { NotificationsPage, NOTIFICATIONS_ROUTES } from '@/features/notifications'
 import { ReviewsPage, REVIEWS_ROUTES } from '@/features/reviews'
 import { RoleEditorPage, RolesPage, ROLES_ROUTES } from '@/features/roles'
+import {
+  CommissionsPage,
+  CustomerDetailPage,
+  CustomersPage,
+  ExchangeRatesPage,
+  NewSalePage,
+  OffersPage,
+  ReservationsPage,
+  SaleDetailPage,
+  SALES_ROUTES,
+  SalesLayout,
+  SalesPage,
+  SalesReportPage,
+} from '@/features/sales'
 import { UserDetailPage, UsersPage, USERS_ROUTES } from '@/features/users'
 import { PERMISSIONS } from '@/shared/config/permissions'
 import { MainLayout } from '../layouts/MainLayout'
 import { AnimalDetailRoute } from './AnimalDetailRoute'
 import { NAVIGATION } from '../navigation'
 import { NotFoundPage } from './NotFoundPage'
+import { AnimalsRoute, HealthBatchRoute, WeighingBatchRoute } from './PlacementRoutes'
 import { SettingsPage, SETTINGS_ROUTE } from '../settings/SettingsPage'
 
 export const router = createBrowserRouter([
@@ -70,8 +85,12 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission permissions={[PERMISSIONS.ANIMALS_READ]} />,
             children: [
-              { path: ANIMALS_ROUTES.list, element: <AnimalsPage /> },
+              { path: ANIMALS_ROUTES.list, element: <AnimalsRoute /> },
               { path: ANIMALS_ROUTES.detailPattern, element: <AnimalDetailRoute /> },
+              { path: LOCATIONS_ROUTES.locations, element: <LocationsPage /> },
+              { path: LOCATIONS_ROUTES.locationDetailPattern, element: <LocationDetailPage /> },
+              { path: LOCATIONS_ROUTES.groups, element: <AnimalGroupsPage /> },
+              { path: LOCATIONS_ROUTES.groupDetailPattern, element: <AnimalGroupDetailPage /> },
             ],
           },
           {
@@ -88,7 +107,7 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequirePermission permissions={[PERMISSIONS.WEIGHINGS_WRITE]} />,
-            children: [{ path: ANIMALS_ROUTES.weighingBatch, element: <WeighingBatchPage /> }],
+            children: [{ path: ANIMALS_ROUTES.weighingBatch, element: <WeighingBatchRoute /> }],
           },
           {
             element: <RequirePermission permissions={[PERMISSIONS.HEALTH_READ]} />,
@@ -100,7 +119,7 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission permissions={[PERMISSIONS.HEALTH_WRITE]} />,
             children: [
-              { path: HEALTH_ROUTES.batch, element: <HealthBatchPage /> },
+              { path: HEALTH_ROUTES.batch, element: <HealthBatchRoute /> },
               { path: HEALTH_ROUTES.event, element: <HealthEventPage /> },
             ],
           },
@@ -124,6 +143,40 @@ export const router = createBrowserRouter([
               { path: REPRODUCTION_ROUTES.stats, element: <ReproductionStatsPage /> },
             ],
           },
+          // Comercialización, con el aviso del tipo de cambio del día arriba.
+          {
+            element: <SalesLayout />,
+            children: [
+              {
+                element: <RequirePermission permissions={[PERMISSIONS.SALES_READ]} />,
+                children: [
+                  { path: SALES_ROUTES.list, element: <SalesPage /> },
+                  { path: SALES_ROUTES.detailPattern, element: <SaleDetailPage /> },
+                  { path: SALES_ROUTES.offers, element: <OffersPage /> },
+                  { path: SALES_ROUTES.reservations, element: <ReservationsPage /> },
+                  { path: SALES_ROUTES.customers, element: <CustomersPage /> },
+                  { path: SALES_ROUTES.customerDetailPattern, element: <CustomerDetailPage /> },
+                ],
+              },
+              {
+                element: (
+                  <RequirePermission
+                    permissions={[PERMISSIONS.SALES_READ, PERMISSIONS.SALES_CREATE, PERMISSIONS.ANIMALS_READ_PRICE]}
+                  />
+                ),
+                children: [{ path: SALES_ROUTES.create, element: <NewSalePage /> }],
+              },
+              {
+                element: <RequirePermission permissions={[PERMISSIONS.SALES_READ, PERMISSIONS.SALES_COMMISSIONS]} />,
+                children: [{ path: SALES_ROUTES.commissions, element: <CommissionsPage /> }],
+              },
+              {
+                element: <RequirePermission permissions={[PERMISSIONS.SALES_READ, PERMISSIONS.ANIMALS_READ_PRICE]} />,
+                children: [{ path: SALES_ROUTES.report, element: <SalesReportPage /> }],
+              },
+            ],
+          },
+          { path: SALES_ROUTES.exchangeRates, element: <ExchangeRatesPage /> },
           {
             element: <RequirePermission permissions={[PERMISSIONS.INDICATORS_READ, PERMISSIONS.ANIMALS_READ]} />,
             children: [{ path: INDICATORS_ROUTES.dashboard, element: <IndicatorsPage /> }],

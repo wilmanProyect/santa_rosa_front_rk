@@ -1,0 +1,230 @@
+/* ---------- Comercialización ---------- */
+.sales .num,
+.sale-totals {
+  font-variant-numeric: tabular-nums;
+}
+.sales .num {
+  text-align: right;
+}
+
+/* Tabla dentro de una tarjeta: sin borde propio. */
+.table-wrap--flush {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sale-row--cancelled td {
+  color: var(--color-muted);
+}
+.is-voided {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.sale-warnings {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* Cliente + "Nuevo cliente" */
+.customer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.customer-picker .picker {
+  min-width: 220px;
+}
+.picker__option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Animales con su precio (venta y puesta en oferta) */
+.sale-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sale-lines__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.sale-lines__row.is-blocked {
+  padding-inline: 8px;
+  background: var(--color-danger-soft);
+}
+.sale-lines__name {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+.sale-lines__warning {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+.input.sale-lines__price {
+  flex: 0 0 140px;
+  width: 140px;
+  text-align: right;
+}
+.input.sale-lines__notes {
+  flex: 1 1 160px;
+  width: auto;
+}
+
+/* Subtotal, descuento, total */
+.sale-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  margin-left: auto;
+}
+.sale-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sale-totals__total {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-strong);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--color-heading);
+}
+
+/* Tarjetas de la oferta */
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.offer-grid[aria-busy='true'] {
+  opacity: 0.7;
+}
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+.offer-card.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.offer-card > .badge {
+  align-self: flex-start;
+  white-space: normal;
+}
+.offer-card__top {
+  display: flex;
+  gap: 12px;
+}
+.offer-card__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.offer-card__price {
+  margin-top: auto;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-heading);
+}
+.offer-card__check {
+  flex: none;
+  align-self: flex-start;
+  width: 18px;
+  height: 18px;
+}
+.offer-card__data {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+}
+.offer-card__data > div {
+  display: flex;
+  gap: 8px;
+}
+.offer-card__data dt {
+  flex: 0 0 84px;
+  color: var(--color-muted);
+}
+.offer-card__data dd {
+  margin: 0;
+}
+.offer-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Desgloses del reporte: cinco columnas en media pantalla. */
+.sales .ind-grid .table :is(th, td) {
+  padding-inline: 8px;
+}
+.sales .ind-grid .table :is(th, td):first-child {
+  padding-left: 16px;
+}
+.sales .ind-grid .table :is(th, td):last-child {
+  padding-right: 16px;
+}
+
+/* ---------- Monedas y tipo de cambio ---------- */
+.rate-strip {
+  margin: 0 0 12px;
+  color: var(--color-muted);
+  text-align: right;
+}
+.rate-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rate-notice {
+  margin-bottom: 12px;
+}
+.input.sale-lines__currency {
+  flex: 0 0 76px;
+  width: 76px;
+}
+.price-with-currency {
+  display: flex;
+  gap: 6px;
+}
+.price-with-currency > .input:last-child {
+  flex: 1;
+}
+.money-secondary {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}

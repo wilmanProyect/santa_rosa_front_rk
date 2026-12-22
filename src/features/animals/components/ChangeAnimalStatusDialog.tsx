@@ -35,10 +35,12 @@ interface ChangeAnimalStatusDialogProps {
   open: boolean
   animal: AnimalDetail
   onClose(): void
+  /** Ir a registrar la venta: con ella, "Vendido" no se ofrece como salida manual. */
+  onSell?: () => void
 }
 
 /** Registrar la salida de un animal vivo, o corregir una salida y volverlo a "Vivo". */
-export function ChangeAnimalStatusDialog({ open, animal, onClose }: ChangeAnimalStatusDialogProps) {
+export function ChangeAnimalStatusDialog({ open, animal, onClose, onSell }: ChangeAnimalStatusDialogProps) {
   const exiting = animal.status === 'ALIVE'
   return (
     <Dialog
@@ -49,19 +51,27 @@ export function ChangeAnimalStatusDialog({ open, animal, onClose }: ChangeAnimal
       size="sm"
       bare
     >
-      <StatusForm key={`${animal.id}-${animal.status}`} animal={animal} onDone={onClose} />
+      <StatusForm key={`${animal.id}-${animal.status}`} animal={animal} onDone={onClose} onSell={onSell} />
     </Dialog>
   )
 }
 
-function StatusForm({ animal, onDone }: { animal: AnimalDetail; onDone(): void }) {
+function StatusForm({
+  animal,
+  onDone,
+  onSell,
+}: {
+  animal: AnimalDetail
+  onDone(): void
+  onSell?: () => void
+}) {
   const toast = useToast()
   const { can } = useAuth()
   const mutation = useChangeAnimalStatus()
   const exiting = animal.status === 'ALIVE'
   const canOverride = can(PERMISSIONS.HEALTH_OVERRIDE_WITHDRAWAL)
 
-  const [status, setStatus] = useState<ExitStatus>('SOLD')
+  const [status, setStatus] = useState<ExitStatus>(onSell ? 'DEAD' : 'SOLD')
   const [date, setDate] = useState(todayIso())
   const [reason, setReason] = useState('')
   // Obligatoria en el formulario: sin causa, la muerte cuenta como "sin causa" en los indicadores.
@@ -127,12 +137,21 @@ function StatusForm({ animal, onDone }: { animal: AnimalDetail; onDone(): void }
               value={status}
               onChange={(e) => setStatus(e.target.value as ExitStatus)}
             >
-              {EXIT_STATUSES.map((s) => (
+              {EXIT_STATUSES.filter((s) => s !== 'SOLD' || !onSell).map((s) => (
                 <option key={s} value={s}>
                   {ANIMAL_STATUS_LABELS[s]}
                 </option>
               ))}
             </SelectField>
+            {onSell && (
+              <p className="m-0 small muted">
+                ¿Se vendió?{' '}
+                <button type="button" className="link-btn" onClick={onSell}>
+                  Registre la venta
+                </button>
+                : guarda el cliente, el precio y el pago, y saca al animal del inventario.
+              </p>
+            )}
 
             {slaughterInWithdrawal && meatWithdrawal && (
               <Alert tone={canOverride ? 'warning' : 'error'}>

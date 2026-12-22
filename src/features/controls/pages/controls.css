@@ -1,12 +1,5 @@
 /* ---------- Pantalla Controles ---------- */
-.table__check {
-  width: 40px;
-  text-align: center;
-}
-
-.table tr.is-selected td {
-  background: var(--color-primary-soft);
-}
+/* .table__check y .is-selected están en global.css. */
 
 .stack--xs {
   display: flex;

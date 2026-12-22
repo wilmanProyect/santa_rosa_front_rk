@@ -225,6 +225,26 @@ export interface AnimalSummary {
    * sin permiso el campo no aparece. `null` = sin precio.
    */
   price?: number | null
+  /** Ubicación y lote actuales. Viene en GET /animals y en la ficha; null = sin ubicar. */
+  placement?: CurrentPlacement | null
+}
+
+/** Situación actual del animal: el movimiento abierto (ver la feature `locations`). */
+export interface CurrentPlacement {
+  /** null: sin ubicación. */
+  location: EntityRef | null
+  /** null: sin lote. */
+  group: EntityRef | null
+  /** Desde cuándo está así (`YYYY-MM-DD`). */
+  since: string
+}
+
+/** Filtro del listado por ubicación y lote actuales. */
+export interface PlacementFilterValue {
+  locationId?: string
+  groupId?: string
+  /** true: sin ubicación ni lote. */
+  unplaced?: boolean
 }
 
 export interface CertificateFile {
@@ -307,6 +327,20 @@ export interface AdjustedWeight {
   method: AdjustmentMethod
 }
 
+/** Tramo entre dos pesajes con la mayor ganancia diaria (lo calcula la API). */
+export interface GrowthPeak {
+  /** g/día en el tramo. */
+  dailyGainG: number
+  /** Edad (días) del pesaje al inicio del tramo. */
+  fromAgeDays: number
+  /** Edad (días) del pesaje al final del tramo. */
+  toAgeDays: number
+  /** Edad del pico: mitad del tramo. */
+  ageDays: number
+  ageMonths: number | null
+  stage: AgeStage | null
+}
+
 export interface GrowthProfile {
   birthWeightKg: number | null
   weaning: AdjustedWeight | null
@@ -314,6 +348,8 @@ export interface GrowthProfile {
   yearling: AdjustedWeight | null
   preWeaningDailyGainG: number | null
   postWeaningDailyGainG: number | null
+  /** null: menos de dos pesajes o el animal no ganó peso. */
+  peak: GrowthPeak | null
 }
 
 export interface AnimalFilters extends PaginationParams {
@@ -329,6 +365,20 @@ export interface AnimalFilters extends PaginationParams {
   parentId?: string
   /** Solo los casos especiales (arete o ABSID repetido). */
   identifierException?: boolean
+  /** Animales que hoy están en esa ubicación. */
+  locationId?: string
+  /** Animales que hoy están en ese lote. */
+  groupId?: string
+  /** true: sin ubicación ni lote; false: con alguno de los dos. */
+  unplaced?: boolean
+  /**
+   * Edad como en la ficha: a hoy si está en la cabaña, a la fecha de salida si salió. Los animales
+   * sin fecha de nacimiento no entran en los filtros de edad.
+   */
+  ageStage?: AgeStage
+  /** Meses cumplidos, ambos incluidos (12 abarca hasta el día antes de cumplir 13). */
+  minAgeMonths?: number
+  maxAgeMonths?: number
 }
 
 /** Cuerpo de POST /animals. */

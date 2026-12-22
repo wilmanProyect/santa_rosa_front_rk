@@ -54,6 +54,18 @@ export const PERMISSIONS = {
   BACKUPS_CREATE: 'backups:create',
   EXPORTS_DOWNLOAD: 'exports:download',
 
+  LOCATIONS_MANAGE: 'locations:manage',
+  ANIMAL_GROUPS_MANAGE: 'animal-groups:manage',
+  ANIMALS_MOVE: 'animals:move',
+
+  SALES_READ: 'sales:read',
+  CUSTOMERS_MANAGE: 'customers:manage',
+  SALES_CREATE: 'sales:create',
+  SALES_CANCEL: 'sales:cancel',
+  SALES_COLLECT: 'sales:collect',
+  SALES_COMMISSIONS: 'sales:commissions',
+  EXCHANGE_RATES_MANAGE: 'exchange-rates:manage',
+
   INDICATORS_READ: 'indicators:read',
   BACKUPS_RESTORE: 'backups:restore',
 

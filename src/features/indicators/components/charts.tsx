@@ -61,6 +61,8 @@ export interface BarRow {
   value: number
   /** Texto a la derecha; por defecto, el valor. */
   valueText?: string
+  /** Tooltip; por defecto, el valor y su % del total. */
+  tip?: string
 }
 
 export function BarList({ rows, label, empty = 'Sin datos en este período.' }: { rows: BarRow[]; label: string; empty?: string }) {
@@ -72,7 +74,7 @@ export function BarList({ rows, label, empty = 'Sin datos en este período.' }: 
       {rows.map((r) => {
         const text = r.valueText ?? formatNumber(r.value)
         const pct = total ? (r.value / total) * 100 : 0
-        const tip = `${r.label}: ${text} (${formatNumber(pct)} %)`
+        const tip = r.tip ?? `${r.label}: ${text} (${formatNumber(pct)} %)`
         return (
           <li key={r.key} className="ind-bars__row" title={tip} aria-label={tip}>
             <span className="ind-bars__label">{r.label}</span>

@@ -102,7 +102,7 @@ export function WeighingsPanel({ animal }: { animal: AnimalDetail }) {
               </div>
             </header>
             <div className="card__body">
-              <GrowthChart weighings={weighings} />
+              <GrowthChart weighings={weighings} birthDate={animal.birthDate} peak={animal.growth?.peak ?? null} />
             </div>
           </section>
 

@@ -8,10 +8,12 @@ export type NotificationType =
   | 'HEALTH_DUE'
   /** Vacunación general a 30, 7 y 1 días, y el mismo día. No lleva a ninguna pantalla. */
   | 'GENERAL_VACCINATION'
+  /** 21 días en una ubicación o un lote de cuarentena. Lleva a la ubicación o al lote. */
+  | 'QUARANTINE_DONE'
 
 export interface NotificationTarget {
-  type: 'BREEDING_SERVICE' | 'CONTROLS'
-  /** Id de la monta (BREEDING_SERVICE). */
+  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP'
+  /** Id de la monta (BREEDING_SERVICE), de la ubicación (LOCATION) o del lote (ANIMAL_GROUP). */
   id: string | null
   /** Tipo de control (CONTROLS). */
   filter: ControlType | null

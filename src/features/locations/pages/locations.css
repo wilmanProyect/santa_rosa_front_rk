@@ -1,0 +1,28 @@
+/* ---------- Ubicaciones y lotes ---------- */
+
+/* Ocupación: "32 / 40" con barra del % de la capacidad. */
+.occupancy {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+.occupancy__track {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.occupancy__bar {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--chart-series);
+}
+.occupancy__bar.is-over {
+  background: var(--color-danger);
+}
+.occupancy__over {
+  color: var(--color-danger);
+}
