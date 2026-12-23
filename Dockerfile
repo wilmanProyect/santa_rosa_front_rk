@@ -17,6 +17,9 @@ COPY src ./src
 # Con /api, nginx redirige las llamadas al backend (ver docker/nginx).
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
+# Aviso de ambiente ("AMBIENTE DE PRUEBAS"). Vacío en producción: no se muestra.
+ARG VITE_ENV_BANNER=
+ENV VITE_ENV_BANNER=${VITE_ENV_BANNER}
 RUN pnpm run build
 
 # ---------- Imagen final: nginx sirviendo los archivos estáticos ----------
