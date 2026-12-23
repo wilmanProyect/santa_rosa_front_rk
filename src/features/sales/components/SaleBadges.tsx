@@ -19,13 +19,13 @@ const RESERVATION_TONE = {
   EXPIRED: 'warning',
 } as const satisfies Record<ReservationStatus, string>
 
-/** Estado de cobro, con "Vencida" si pasó el plazo y queda saldo; o "Anulada". */
+/** Estado de cobro, con "Vencida" (o "Cuota vencida", a crédito) si pasó el plazo y queda saldo; o "Anulada". */
 export function SaleStatusBadges({ sale }: { sale: Sale }) {
   if (sale.status === 'CANCELLED' || !sale.collectionStatus) return <Badge tone="neutral">Anulada</Badge>
   return (
     <span className="row" style={{ gap: 4 }}>
       <Badge tone={COLLECTION_TONE[sale.collectionStatus]}>{COLLECTION_STATUS_LABELS[sale.collectionStatus]}</Badge>
-      {sale.overdue && <Badge tone="danger">Vencida</Badge>}
+      {sale.overdue && <Badge tone="danger">{sale.credit ? 'Cuota vencida' : 'Vencida'}</Badge>}
     </span>
   )
 }

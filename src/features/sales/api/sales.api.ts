@@ -19,8 +19,12 @@ import type {
   Currency,
   OfferFilters,
   OfferItemInput,
+  Commission,
   PaymentInput,
+  PaymentProof,
+  RefundInput,
   Reservation,
+  ReturnInput,
   ReservationFilters,
   Sale,
   SaleDetail,
@@ -31,6 +35,7 @@ import type {
   Seller,
   SellerInput,
   UpdateSaleInput,
+  OfficialRateSync,
 } from '../types/sales.types'
 
 export const customersApi = {
@@ -64,10 +69,15 @@ export const offersApi = {
     http<Paginated<SaleOffer>>('/sale-offers', { query: { ...filters }, signal }),
 
   /** Entran todos o ninguno. */
-  create: (items: OfferItemInput[]) => http<SaleOffer[]>('/sale-offers', { method: 'POST', body: { items } }),
+  /** `commission`: la del lote (la de cada animal gana). Fijar comisiones exige `sales:commissions`. */
+  create: (items: OfferItemInput[], commission?: Commission) =>
+    http<SaleOffer[]>('/sale-offers', { method: 'POST', body: { items, commission } }),
 
-  /** Al cambiar la moneda hay que enviar también el precio. */
-  update: (id: string, body: { currency: Currency; listPrice: number; notes: string | null }) =>
+  /** Al cambiar la moneda hay que enviar también el precio. `commission: null` la quita. */
+  update: (
+    id: string,
+    body: { currency: Currency; listPrice: number; notes: string | null; commission?: Commission | null },
+  ) =>
     http<SaleOffer>(`/sale-offers/${id}`, { method: 'PATCH', body }),
 
   /** No cancela la reserva del animal. */
@@ -86,6 +96,9 @@ export const exchangeRatesApi = {
   set: (date: string, rate: number) => http<ExchangeRate>(`/exchange-rates/${date}`, { method: 'PUT', body: { rate } }),
 
   remove: (date: string) => http<void>(`/exchange-rates/${date}`, { method: 'DELETE' }),
+
+  /** Trae el tipo de cambio oficial del BCB; no pisa lo registrado a mano. */
+  syncOfficial: () => http<OfficialRateSync>('/exchange-rates/sync', { method: 'POST' }),
 }
 
 export const reservationsApi = {
@@ -118,6 +131,22 @@ export const salesApi = {
 
   addPayment: (id: string, body: PaymentInput) =>
     http<SaleDetail>(`/sales/${id}/payments`, { method: 'POST', body }),
+
+  /** Dinero devuelto al cliente cuando el saldo es negativo. */
+  addRefund: (id: string, body: RefundInput) => http<SaleDetail>(`/sales/${id}/refunds`, { method: 'POST', body }),
+
+  /** Devolver animales dentro del plazo de la venta. */
+  createReturn: (id: string, body: ReturnInput) =>
+    http<SaleDetail>(`/sales/${id}/returns`, { method: 'POST', body }),
+
+  /** Sube el comprobante (PDF, JPG, PNG o WEBP, hasta 10 MB); su `id` va como `proofId` del pago. */
+  uploadProof: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http<PaymentProof>('/sales/payment-proofs', { method: 'POST', body: form })
+  },
+
+  proof: (id: string, paymentId: string) => httpFile(`/sales/${id}/payments/${paymentId}/proof`),
 
   voidPayment: (id: string, paymentId: string, reason: string) =>
     http<SaleDetail>(`/sales/${id}/payments/${paymentId}/void`, { method: 'POST', body: { reason } }),

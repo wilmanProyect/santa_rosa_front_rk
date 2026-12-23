@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { parsePrice } from '@/features/animals'
+import { useAuth } from '@/features/auth'
+import { useUsers } from '@/features/users'
 import { getErrorMessage } from '@/shared/api/api-error'
-import { formatBs, nullable } from '@/shared/lib/format'
+import { PERMISSIONS } from '@/shared/config/permissions'
+import { nullable } from '@/shared/lib/format'
 import {
   Alert,
   Badge,
@@ -16,13 +19,12 @@ import {
 } from '@/shared/ui'
 import { useDeleteSeller, useSaveSeller, useSellers } from '../hooks/useSales'
 import { COMMISSION_TYPE_LABELS, type CommissionType, type Seller } from '../types/sales.types'
+import { commissionText } from '../lib/commission'
 
-function commissionText(seller: Seller): string {
-  if (seller.commissionType === undefined || seller.commissionValue === undefined) return '—'
-  return seller.commissionType === 'PERCENT'
-    ? `${seller.commissionValue.toLocaleString('es-BO')} % del total`
-    : `${formatBs(seller.commissionValue)} por venta`
-}
+const sellerCommission = (seller: Seller): string =>
+  seller.commissionType === undefined || seller.commissionValue === undefined
+    ? '—'
+    : commissionText({ type: seller.commissionType, value: seller.commissionValue })
 
 /** Alta, edición y baja de vendedores con su comisión. */
 export function SellersTab() {
@@ -48,6 +50,7 @@ export function SellersTab() {
               <tr>
                 <th>Vendedor</th>
                 <th>Teléfono</th>
+                <th>Usuario</th>
                 <th>Comisión</th>
                 <th>Estado</th>
                 <th className="table__actions" aria-label="Acciones" />
@@ -56,7 +59,7 @@ export function SellersTab() {
             <tbody>
               {sellers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="table__empty">
+                  <td colSpan={6} className="table__empty">
                     <div className="empty">
                       <Icon name="user" size={28} />
                       Todavía no hay vendedores.
@@ -70,7 +73,16 @@ export function SellersTab() {
                     <strong>{s.name}</strong>
                   </td>
                   <td className="nowrap">{s.phone ?? '—'}</td>
-                  <td>{commissionText(s)}</td>
+                  <td>
+                    {s.user ? (
+                      <>
+                        {s.user.name} <span className="muted small">({s.user.username})</span>
+                      </>
+                    ) : (
+                      <span className="muted">Sin usuario</span>
+                    )}
+                  </td>
+                  <td>{sellerCommission(s)}</td>
                   <td>
                     {s.isActive ? <Badge tone="success">Activo</Badge> : <Badge tone="neutral">Desactivado</Badge>}
                   </td>
@@ -110,7 +122,7 @@ export function SellersTab() {
         open={!!form}
         onClose={() => setForm(null)}
         title={form?.seller ? 'Editar vendedor' : 'Nuevo vendedor'}
-        description="La comisión queda fija en cada venta: cambiarla solo afecta a las ventas siguientes."
+        description="La comisión queda fija en cada venta: cambiarla solo afecta a las ventas siguientes. La de una oferta o una venta gana sobre esta."
         size="sm"
         bare
       >
@@ -151,6 +163,8 @@ function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void 
   const [type, setType] = useState<CommissionType>(seller?.commissionType ?? 'PERCENT')
   const [value, setValue] = useState(seller?.commissionValue?.toString().replace('.', ',') ?? '')
   const [isActive, setIsActive] = useState(seller?.isActive ?? true)
+  const [userId, setUserId] = useState(seller?.user?.id ?? '')
+  const canListUsers = useAuth().can(PERMISSIONS.USERS_READ)
   const [error, setError] = useState<string | null>(null)
 
   function handleSubmit(event: FormEvent) {
@@ -168,7 +182,14 @@ function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void 
     save.mutate(
       {
         id: seller?.id,
-        body: { name: name.trim(), phone: nullable(phone), commissionType: type, commissionValue, isActive },
+        body: {
+          name: name.trim(),
+          phone: nullable(phone),
+          commissionType: type,
+          commissionValue,
+          isActive,
+          userId: userId || null,
+        },
       },
       {
         onSuccess: () => {
@@ -200,17 +221,24 @@ function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void 
           ))}
         </SelectField>
         <TextField
-          label={type === 'PERCENT' ? 'Porcentaje (%)' : 'Monto por venta (Bs)'}
+          label={type === 'PERCENT' ? 'Porcentaje (%)' : 'Monto por animal (Bs)'}
           required
           inputMode="decimal"
           hint={
             type === 'PERCENT'
-              ? 'Sobre el total de la venta, ya con el descuento.'
-              : 'Por venta, no por animal.'
+              ? 'Del precio de cada animal vendido, ya con su parte del descuento.'
+              : 'Por cada animal vendido.'
           }
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
+        {canListUsers ? (
+          <UserSelect value={userId} current={seller?.user ?? null} onChange={setUserId} />
+        ) : (
+          seller?.user && (
+            <TextField label="Usuario" value={`${seller.user.name} (${seller.user.username})`} disabled />
+          )
+        )}
         {seller && (
           <label className="checkbox">
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
@@ -227,5 +255,41 @@ function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void 
         </Button>
       </footer>
     </form>
+  )
+}
+
+/** Usuario con el que el vendedor entra al sistema y registra sus ventas. */
+function UserSelect({
+  value,
+  current,
+  onChange,
+}: {
+  value: string
+  current: Seller['user']
+  onChange(value: string): void
+}) {
+  const { data, isPending } = useUsers({ status: 'ACTIVE', limit: 100 })
+  const users = data?.items ?? []
+  return (
+    <SelectField
+      label="Usuario"
+      hint="Con él registra sus ventas, que quedan a su nombre. Dele el rol «Vendedor»."
+      value={value}
+      disabled={isPending}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">Sin usuario</option>
+      {/* El vinculado puede estar desactivado: se muestra igual. */}
+      {current && !users.some((u) => u.id === current.id) && (
+        <option value={current.id}>
+          {current.name} ({current.username})
+        </option>
+      )}
+      {users.map((u) => (
+        <option key={u.id} value={u.id}>
+          {u.fullName} ({u.username})
+        </option>
+      ))}
+    </SelectField>
   )
 }

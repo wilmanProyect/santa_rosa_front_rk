@@ -8,7 +8,15 @@ import { offersApi } from '../api/sales.api'
 import { useCreateOffers, useUpdateOffer } from '../hooks/useSales'
 import { useSalesAccess } from '../lib/permissions'
 import { AMOUNT_ERROR, amountInput, parseAmount } from '../lib/sale-money'
-import { CURRENCY_SYMBOLS, MAX_SALE_ANIMALS, type Currency, type SaleOffer } from '../types/sales.types'
+import { CURRENCY_SYMBOLS, MAX_SALE_ANIMALS, type Commission, type Currency, type SaleOffer } from '../types/sales.types'
+import {
+  COMMISSION_ERROR,
+  commissionDraft,
+  emptyCommission,
+  parseCommission,
+  type CommissionDraft,
+} from '../lib/commission'
+import { CommissionInput } from './CommissionInput'
 import { CurrencySelect } from './ExchangeRate'
 
 /** Animal que se pone en oferta; `price` es su precio registrado, que se propone. */
@@ -24,6 +32,8 @@ interface OfferRow {
   currency: Currency
   price: string
   notes: string
+  /** Vacía: la del lote o la del vendedor. */
+  commission: CommissionDraft
 }
 
 /** Se propone el precio registrado del animal, que está en Bs. */
@@ -32,6 +42,7 @@ const toRow = (animal: OfferableAnimal): OfferRow => ({
   currency: 'BOB',
   price: amountInput(animal.price),
   notes: '',
+  commission: emptyCommission(),
 })
 
 /**
@@ -81,7 +92,9 @@ function OfferForm({
 }) {
   const toast = useToast()
   const create = useCreateOffers()
+  const { seeCommissions } = useSalesAccess()
   const [rows, setRows] = useState<OfferRow[]>(() => initial.map(toRow))
+  const [lotCommission, setLotCommission] = useState(emptyCommission)
   const [error, setError] = useState<string | null>(null)
 
   const patch = (id: string, changes: Partial<OfferRow>) =>
@@ -99,13 +112,31 @@ function OfferForm({
       setError(`${animalLabel(bad.animal)}: escriba ${AMOUNT_ERROR}.`)
       return
     }
+    const lot = seeCommissions ? parseCommission(lotCommission) : undefined
+    if (lot === null) {
+      setError(`Comisión del lote: escriba ${COMMISSION_ERROR}, o déjela vacía.`)
+      return
+    }
+    const commissions: (Commission | undefined)[] = []
+    for (const r of rows) {
+      const value = seeCommissions ? parseCommission(r.commission) : undefined
+      if (value === null) {
+        setError(`Comisión de ${animalLabel(r.animal)}: escriba ${COMMISSION_ERROR}, o déjela vacía.`)
+        return
+      }
+      commissions.push(value)
+    }
     create.mutate(
-      rows.map((r) => ({
-        animalId: r.animal.id,
-        currency: r.currency,
-        listPrice: parseAmount(r.price)!,
-        notes: optional(r.notes),
-      })),
+      {
+        items: rows.map((r, i) => ({
+          animalId: r.animal.id,
+          currency: r.currency,
+          listPrice: parseAmount(r.price)!,
+          notes: optional(r.notes),
+          commission: commissions[i],
+        })),
+        commission: lot,
+      },
       {
         onSuccess: (offers) => {
           toast.show(offers.length === 1 ? 'Animal puesto en oferta' : `${offers.length} animales puestos en oferta`)
@@ -135,6 +166,20 @@ function OfferForm({
             setRows((current) => [...current, toRow(animal)])
           }}
         />
+        {seeCommissions && (
+          <div className="field">
+            <label>Comisión del vendedor para este lote</label>
+            <CommissionInput
+              label="Comisión del lote"
+              placeholder="La del vendedor"
+              value={lotCommission}
+              onChange={setLotCommission}
+            />
+            <small className="field__hint">
+              Se aplica al vender estos animales. Cada animal puede tener la suya en su fila.
+            </small>
+          </div>
+        )}
         {rows.length === 0 ? (
           <p className="m-0 muted">Busque los animales que quiere ofrecer.</p>
         ) : (
@@ -167,6 +212,14 @@ function OfferForm({
                     value={r.notes}
                     onChange={(e) => patch(r.animal.id, { notes: e.target.value })}
                   />
+                  {seeCommissions && (
+                    <CommissionInput
+                      label={`Comisión de ${label}`}
+                      placeholder={lotCommission.value.trim() ? 'La del lote' : 'La del vendedor'}
+                      value={r.commission}
+                      onChange={(commission) => patch(r.animal.id, { commission })}
+                    />
+                  )}
                   <button
                     type="button"
                     className="icon-btn"
@@ -213,6 +266,8 @@ export function EditOfferDialog({ offer, onClose }: { offer: SaleOffer | null; o
 function EditOfferForm({ offer, onDone }: { offer: SaleOffer; onDone(): void }) {
   const toast = useToast()
   const update = useUpdateOffer()
+  const { seeCommissions } = useSalesAccess()
+  const [commission, setCommission] = useState(() => commissionDraft(offer.commission))
   const [currency, setCurrency] = useState<Currency>(offer.currency)
   const [price, setPrice] = useState(amountInput(offer.listPrice))
   const [notes, setNotes] = useState(offer.notes ?? '')
@@ -221,11 +276,26 @@ function EditOfferForm({ offer, onDone }: { offer: SaleOffer; onDone(): void }) 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const listPrice = parseAmount(price)
-    setError(listPrice === null ? `Escriba ${AMOUNT_ERROR}.` : null)
-    if (listPrice === null) return
+    const parsed = seeCommissions ? parseCommission(commission) : undefined
+    const problem =
+      listPrice === null
+        ? `Escriba ${AMOUNT_ERROR}.`
+        : parsed === null
+          ? `Comisión: escriba ${COMMISSION_ERROR}, o déjela vacía.`
+          : null
+    setError(problem)
+    if (problem || listPrice === null || parsed === null) return
     update.mutate(
-      // Con la moneda va siempre el precio: la API lo exige al cambiarla.
-      { id: offer.id, body: { currency, listPrice, notes: nullable(notes) } },
+      // Con la moneda va siempre el precio: la API lo exige al cambiarla. Comisión vacía: se quita.
+      {
+        id: offer.id,
+        body: {
+          currency,
+          listPrice,
+          notes: nullable(notes),
+          ...(seeCommissions ? { commission: parsed ?? null } : {}),
+        },
+      },
       {
         onSuccess: () => {
           toast.show('Oferta actualizada')
@@ -263,6 +333,13 @@ function EditOfferForm({ offer, onDone }: { offer: SaleOffer; onDone(): void }) 
             />
           </div>
         </div>
+        {seeCommissions && (
+          <div className="field">
+            <label>Comisión del vendedor</label>
+            <CommissionInput label="Comisión" value={commission} onChange={setCommission} />
+            <small className="field__hint">Vacía: la del vendedor.</small>
+          </div>
+        )}
         <TextAreaField label="Nota" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       <footer className="dialog__footer">

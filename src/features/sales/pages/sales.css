@@ -228,3 +228,48 @@
   font-size: 0.8rem;
   font-weight: 400;
 }
+
+/* ---------- Comisión, devoluciones y plan de pagos ---------- */
+.field__hint--error {
+  color: var(--color-danger);
+}
+.commission-input {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.commission-input > select.input {
+  width: 64px;
+}
+.commission-input > input.input {
+  width: 150px;
+}
+.sale-line--returned td {
+  color: var(--color-muted);
+}
+.sale-line--returned td:nth-child(-n + 1) {
+  text-decoration: line-through;
+}
+.return-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.return-lines legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.return-lines__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.return-lines__row > span:nth-of-type(1) {
+  flex: 1;
+}
+.return-lines__row.is-returned {
+  color: var(--color-muted);
+}

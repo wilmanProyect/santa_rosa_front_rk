@@ -6,12 +6,15 @@ import type {
   CreateSaleInput,
   CustomerFilters,
   CurrencyInput,
+  Commission,
   CustomerInput,
   ExchangeRateFilters,
   OfferFilters,
   OfferItemInput,
   PaymentInput,
+  RefundInput,
   ReservationFilters,
+  ReturnInput,
   SaleFilters,
   SalesReportFilters,
   SellerInput,
@@ -170,6 +173,11 @@ export function useSetExchangeRate() {
   })
 }
 
+export function useSyncOfficialRate() {
+  const invalidate = useInvalidateRates()
+  return useMutation({ mutationFn: () => exchangeRatesApi.syncOfficial(), onSuccess: invalidate })
+}
+
 export function useDeleteExchangeRate() {
   const invalidate = useInvalidateRates()
   return useMutation({ mutationFn: (date: string) => exchangeRatesApi.remove(date), onSuccess: invalidate })
@@ -231,6 +239,23 @@ export function useAddPayment() {
   })
 }
 
+export function useAddRefund() {
+  const invalidate = useInvalidateSales()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: RefundInput }) => salesApi.addRefund(id, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Los animales devueltos vuelven al inventario. */
+export function useCreateReturn() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ReturnInput }) => salesApi.createReturn(id, body),
+    onSuccess: invalidate,
+  })
+}
+
 export function useVoidPayment() {
   const invalidate = useInvalidateSales()
   return useMutation({
@@ -252,13 +277,23 @@ export function useCommissionPayment() {
 
 export function useCreateOffers() {
   const invalidate = useInvalidateSales()
-  return useMutation({ mutationFn: (items: OfferItemInput[]) => offersApi.create(items), onSuccess: invalidate })
+  return useMutation({
+    mutationFn: ({ items, commission }: { items: OfferItemInput[]; commission?: Commission }) =>
+      offersApi.create(items, commission),
+    onSuccess: invalidate,
+  })
 }
 
 export function useUpdateOffer() {
   const invalidate = useInvalidateSales()
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: CurrencyInput & { listPrice: number; notes: string | null } }) =>
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string
+      body: CurrencyInput & { listPrice: number; notes: string | null; commission?: Commission | null }
+    }) =>
       offersApi.update(id, body),
     onSuccess: invalidate,
   })

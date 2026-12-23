@@ -61,3 +61,37 @@ export function convert(amount: number, from: Currency, to: Currency, rate: numb
   const units = Math.round(rate * 10_000)
   return Math.round(from === 'USD' ? (cents * units) / 10_000 : (cents * 10_000) / units) / 100
 }
+
+/** `percent` % de un monto, redondeado a centavos (como la API). */
+export function percentOf(amount: number, percent: number): number {
+  return Math.round((toCents(amount) * toCents(percent)) / 10_000) / 100
+}
+
+/**
+ * Reparte un total entre partes proporcionales a `weights`, a centavos, sin perder ni sobrar un
+ * centavo: los restos van a las partes con mayor fracción. Igual que la API.
+ */
+export function allocate(total: number, weights: number[]): number[] {
+  const totalCents = toCents(total)
+  const weightCents = weights.map(toCents)
+  const sum = weightCents.reduce((a, b) => a + b, 0)
+  if (sum <= 0) return weights.map(() => 0)
+  const exact = weightCents.map((w) => (totalCents * w) / sum)
+  const cents = exact.map(Math.floor)
+  let rest = totalCents - cents.reduce((a, b) => a + b, 0)
+  const order = exact.map((e, i) => ({ i, frac: e - Math.floor(e) })).sort((a, b) => b.frac - a.frac || a.i - b.i)
+  for (const { i } of order) {
+    if (rest <= 0) break
+    cents[i]++
+    rest--
+  }
+  return cents.map((c) => c / 100)
+}
+
+/**
+ * Precio neto de cada animal: el total (subtotal − descuento) repartido en proporción al precio.
+ * Igual que la API, para mostrar lo que se descuenta en una devolución.
+ */
+export function netLinePrices(prices: number[], discount: number): number[] {
+  return allocate(subtract(sumAmounts(prices), discount), prices)
+}

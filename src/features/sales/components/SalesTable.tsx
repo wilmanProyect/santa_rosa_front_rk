@@ -64,7 +64,9 @@ export function SalesTable({
               <td className="nowrap">
                 {formatDate(s.soldOn)}
                 {s.dueOn && s.collectionStatus !== null && s.collectionStatus !== 'PAID' && (
-                  <div className="muted small">Paga hasta {formatDate(s.dueOn)}</div>
+                  <div className="muted small">
+                    {s.credit ? 'A crédito, última cuota el' : 'Paga hasta'} {formatDate(s.dueOn)}
+                  </div>
                 )}
               </td>
               {!hideCustomer && <td>{s.customer.name}</td>}

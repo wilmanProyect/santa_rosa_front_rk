@@ -7,10 +7,11 @@ const ROUTES = {
   CONTROLS: (t) => `/controles?tipo=${t.filter ?? 'WEANING'}`,
   LOCATION: (t) => `/ubicaciones/${t.id}`,
   ANIMAL_GROUP: (t) => `/lotes/${t.id}`,
+  SALE: (t) => `/ventas/${t.id}`,
 }
 
 /** Destinos que necesitan un id para armar la URL. */
-const NEEDS_ID = ['BREEDING_SERVICE', 'LOCATION', 'ANIMAL_GROUP']
+const NEEDS_ID = ['BREEDING_SERVICE', 'LOCATION', 'ANIMAL_GROUP', 'SALE']
 
 const urlFor = (target) =>
   target && ROUTES[target.type] && (!NEEDS_ID.includes(target.type) || target.id)

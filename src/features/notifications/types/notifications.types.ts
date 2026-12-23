@@ -10,10 +10,12 @@ export type NotificationType =
   | 'GENERAL_VACCINATION'
   /** 21 días en una ubicación o un lote de cuarentena. Lleva a la ubicación o al lote. */
   | 'QUARANTINE_DONE'
+  /** Cuota de un plan de pagos a 3 días, el día del vencimiento y vencida. Lleva a la venta. */
+  | 'INSTALLMENT_DUE'
 
 export interface NotificationTarget {
-  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP'
-  /** Id de la monta (BREEDING_SERVICE), de la ubicación (LOCATION) o del lote (ANIMAL_GROUP). */
+  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP' | 'SALE'
+  /** Id de la monta (BREEDING_SERVICE), de la ubicación (LOCATION), del lote (ANIMAL_GROUP) o de la venta (SALE). */
   id: string | null
   /** Tipo de control (CONTROLS). */
   filter: ControlType | null

@@ -171,7 +171,11 @@ export const router = createBrowserRouter([
                 children: [{ path: SALES_ROUTES.commissions, element: <CommissionsPage /> }],
               },
               {
-                element: <RequirePermission permissions={[PERMISSIONS.SALES_READ, PERMISSIONS.ANIMALS_READ_PRICE]} />,
+                element: (
+                  <RequirePermission
+                    permissions={[PERMISSIONS.SALES_READ, PERMISSIONS.SALES_READ_ALL, PERMISSIONS.ANIMALS_READ_PRICE]}
+                  />
+                ),
                 children: [{ path: SALES_ROUTES.report, element: <SalesReportPage /> }],
               },
             ],

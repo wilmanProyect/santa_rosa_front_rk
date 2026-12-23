@@ -2,21 +2,39 @@ import { useState } from 'react'
 import { DateRange, StatTiles, validateDateRange } from '@/features/indicators'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatDate, formatDateTime } from '@/shared/lib/format'
-import { Alert, Button, ConfirmDialog, Icon, PageHeader, Pagination, Spinner, useToast } from '@/shared/ui'
+import { Alert, Badge, Button, ConfirmDialog, Icon, PageHeader, Pagination, Spinner, useToast } from '@/shared/ui'
 import { ExchangeRateDialog, MissingRateAlert } from '../components/ExchangeRate'
-import { useCurrentExchangeRate, useDeleteExchangeRate, useExchangeRates } from '../hooks/useSales'
+import { useCurrentExchangeRate, useDeleteExchangeRate, useExchangeRates, useSyncOfficialRate } from '../hooks/useSales'
 import { useSalesAccess } from '../lib/permissions'
 import { formatRate } from '../lib/sale-money'
-import type { ExchangeRate } from '../types/sales.types'
+import type { ExchangeRate, OfficialRateSync } from '../types/sales.types'
 import './sales.css'
 
 const PAGE_SIZE = 20
+
+/** "Se registró el oficial (Bs 11,67) del 23/12/2026." y lo que no se tocó. */
+function syncMessage(r: OfficialRateSync): string {
+  const rate = `Bs ${formatRate(r.rate)}`
+  const days = (dates: string[]) => dates.map(formatDate).join(', ')
+  const parts = [
+    r.registered.length
+      ? `Se registró el tipo de cambio oficial (${rate}) del ${days(r.registered)}.`
+      : r.unchanged.length
+        ? `El tipo de cambio oficial (${rate}) ya estaba registrado.`
+        : `El oficial (${rate}) rige desde el ${formatDate(r.from)}: se registrará ese día.`,
+    ...r.keptManual.map(
+      (k) => `El ${formatDate(k.date)} se dejó el registrado a mano (Bs ${formatRate(k.rate)}); corríjalo si corresponde.`,
+    ),
+  ]
+  return parts.join(' ')
+}
 
 /** Tipo de cambio del dólar: el de hoy, el historial y, con permiso, registrar o corregir. */
 export function ExchangeRatesPage() {
   const { rates: canManage } = useSalesAccess()
   const toast = useToast()
   const remove = useDeleteExchangeRate()
+  const sync = useSyncOfficialRate()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
@@ -35,12 +53,27 @@ export function ExchangeRatesPage() {
       <PageHeader
         eyebrow="Comercialización"
         title="Tipo de cambio"
-        description="Bolivianos por 1 dólar, uno por día. Cada venta y cada pago en otra moneda guardan el de su fecha: corregirlo después no los cambia."
+        description="Bolivianos por 1 dólar, uno por día. Se trae solo el tipo de cambio oficial del BCB; lo registrado a mano no se pisa. Cada venta y cada pago en otra moneda guardan el de su fecha: corregirlo después no los cambia."
         actions={
           canManage && (
-            <Button icon="plus" onClick={() => setEditing({})}>
-              Registrar
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                icon="download"
+                loading={sync.isPending}
+                onClick={() =>
+                  sync.mutate(undefined, {
+                    onSuccess: (result) => toast.show(syncMessage(result), result.keptManual.length ? 'info' : undefined),
+                    onError: (err) => toast.show(getErrorMessage(err), 'error'),
+                  })
+                }
+              >
+                Traer el oficial (BCB)
+              </Button>
+              <Button icon="plus" onClick={() => setEditing({})}>
+                Registrar
+              </Button>
+            </>
           )
         }
       />
@@ -53,7 +86,12 @@ export function ExchangeRatesPage() {
                 {
                   label: 'Dólar hoy',
                   value: `Bs ${formatRate(today.rate)}`,
-                  detail: today.updatedBy ? `Registrado por ${today.updatedBy.name}` : undefined,
+                  detail:
+                    today.source === 'BCB'
+                      ? 'Oficial del BCB'
+                      : today.updatedBy
+                        ? `Registrado por ${today.updatedBy.name}`
+                        : undefined,
                 },
               ]}
             />
@@ -108,7 +146,14 @@ export function ExchangeRatesPage() {
                       </td>
                       <td className="num">{formatRate(r.rate)}</td>
                       <td>
-                        {r.updatedBy?.name ?? '—'}
+                        {r.source === 'BCB' ? (
+                          <>
+                            <Badge tone="info">Oficial BCB</Badge>
+                            {r.updatedBy && ` · traído por ${r.updatedBy.name}`}
+                          </>
+                        ) : (
+                          (r.updatedBy?.name ?? '—')
+                        )}
                         <div className="muted small">{formatDateTime(r.updatedAt)}</div>
                       </td>
                       {canManage && (

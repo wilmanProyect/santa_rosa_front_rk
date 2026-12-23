@@ -64,6 +64,9 @@ export const PERMISSIONS = {
   SALES_CANCEL: 'sales:cancel',
   SALES_COLLECT: 'sales:collect',
   SALES_COMMISSIONS: 'sales:commissions',
+  SALES_READ_ALL: 'sales:read-all',
+  SALES_OVERRIDE: 'sales:override',
+  SALES_RETURN: 'sales:return',
   EXCHANGE_RATES_MANAGE: 'exchange-rates:manage',
 
   INDICATORS_READ: 'indicators:read',

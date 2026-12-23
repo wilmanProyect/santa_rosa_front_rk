@@ -154,7 +154,7 @@ export const NAVIGATION: NavItem[] = [
     description: 'Ingresos por mes, canal, evento, cliente, especie y categoría.',
     icon: 'chart',
     group: 'Comercialización',
-    permissions: [PERMISSIONS.SALES_READ, PERMISSIONS.ANIMALS_READ_PRICE],
+    permissions: [PERMISSIONS.SALES_READ, PERMISSIONS.SALES_READ_ALL, PERMISSIONS.ANIMALS_READ_PRICE],
   },
   {
     to: INDICATORS_ROUTES.dashboard,
