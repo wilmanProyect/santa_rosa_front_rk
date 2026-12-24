@@ -350,11 +350,8 @@ export function useDeleteCustomer() {
 export function useSaveSeller() {
   const invalidate = useInvalidateSales()
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: SellerInput & { isActive?: boolean } }) => {
-      if (id) return sellersApi.update(id, body)
-      const { isActive: _isActive, ...input } = body
-      return sellersApi.create(input)
-    },
+    mutationFn: ({ id, body }: { id?: string; body: SellerInput & { isActive?: boolean } }) =>
+      id ? sellersApi.update(id, body) : sellersApi.create({ userId: body.userId }),
     onSuccess: invalidate,
   })
 }

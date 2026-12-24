@@ -67,7 +67,7 @@ export const sellersApi = {
   create: (body: SellerInput) =>
     http<Seller>("/sellers", { method: "POST", body }),
 
-  update: (id: string, body: Partial<SellerInput> & { isActive?: boolean }) =>
+  update: (id: string, body: { userId?: string; isActive?: boolean }) =>
     http<Seller>(`/sellers/${id}`, { method: "PATCH", body }),
 
   /** 409 si tiene ventas: se desactiva. */

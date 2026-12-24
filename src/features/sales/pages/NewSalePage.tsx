@@ -96,7 +96,7 @@ interface Line {
   animal: SellableAnimal
   /** Lo escrito por el usuario; null: el precio propuesto (oferta o ficha, en la moneda de la venta). */
   price: string | null
-  /** Comisión de este animal; vacía: la de la venta, la de su oferta o la del vendedor. */
+  /** Comisión de este animal; vacía: la de la venta, la de su oferta o el 10 %. */
   commission: CommissionDraft
 }
 
@@ -387,7 +387,7 @@ function NewSaleForm({
   function inheritedCommission(line: Line): string {
     if (saleCommission.value.trim()) return 'La de la venta'
     const offer = offerByAnimal.get(line.animal.id)?.commission
-    return offer ? `Oferta: ${commissionText(offer)}` : 'La del vendedor'
+    return offer ? `Oferta: ${commissionText(offer)}` : '10 %'
   }
 
   return (
@@ -446,7 +446,7 @@ function NewSaleForm({
                 <label>Comisión de la venta</label>
                 <CommissionInput
                   label="Comisión de la venta"
-                  placeholder="La de cada oferta o del vendedor"
+                  placeholder="La de cada oferta o 10 %"
                   value={saleCommission}
                   onChange={setSaleCommission}
                 />

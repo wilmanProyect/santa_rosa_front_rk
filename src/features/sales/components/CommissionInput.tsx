@@ -6,7 +6,7 @@ export function CommissionInput({
   value,
   onChange,
   label,
-  placeholder = 'La del vendedor',
+  placeholder = '10 %',
 }: {
   value: CommissionDraft
   onChange(value: CommissionDraft): void

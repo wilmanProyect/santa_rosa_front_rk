@@ -32,7 +32,7 @@ interface OfferRow {
   currency: Currency
   price: string
   notes: string
-  /** Vacía: la del lote o la del vendedor. */
+  /** Vacía: la del lote o el 10 %. */
   commission: CommissionDraft
 }
 
@@ -171,7 +171,7 @@ function OfferForm({
             <label>Comisión del vendedor para este lote</label>
             <CommissionInput
               label="Comisión del lote"
-              placeholder="La del vendedor"
+              placeholder="10 %"
               value={lotCommission}
               onChange={setLotCommission}
             />
@@ -215,7 +215,7 @@ function OfferForm({
                   {seeCommissions && (
                     <CommissionInput
                       label={`Comisión de ${label}`}
-                      placeholder={lotCommission.value.trim() ? 'La del lote' : 'La del vendedor'}
+                      placeholder={lotCommission.value.trim() ? 'La del lote' : '10 %'}
                       value={r.commission}
                       onChange={(commission) => patch(r.animal.id, { commission })}
                     />
@@ -337,7 +337,7 @@ function EditOfferForm({ offer, onDone }: { offer: SaleOffer; onDone(): void }) 
           <div className="field">
             <label>Comisión del vendedor</label>
             <CommissionInput label="Comisión" value={commission} onChange={setCommission} />
-            <small className="field__hint">Vacía: la del vendedor.</small>
+            <small className="field__hint">Vacía: 10 %.</small>
           </div>
         )}
         <TextAreaField label="Nota" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />

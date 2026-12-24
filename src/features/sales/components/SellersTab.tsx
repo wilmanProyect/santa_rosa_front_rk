@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { parsePrice } from '@/features/animals'
 import { useAuth } from '@/features/auth'
-import { useUsers } from '@/features/users'
+import { useUser, useUsers } from '@/features/users'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { PERMISSIONS } from '@/shared/config/permissions'
-import { nullable } from '@/shared/lib/format'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import {
   Alert,
   Badge,
@@ -12,23 +11,20 @@ import {
   ConfirmDialog,
   Dialog,
   Icon,
-  SelectField,
   Spinner,
   TextField,
   useToast,
 } from '@/shared/ui'
 import { useDeleteSeller, useSaveSeller, useSellers } from '../hooks/useSales'
-import { COMMISSION_TYPE_LABELS, type CommissionType, type Seller } from '../types/sales.types'
-import { commissionText } from '../lib/commission'
+import type { Seller } from '../types/sales.types'
 
-const sellerCommission = (seller: Seller): string =>
-  seller.commissionType === undefined || seller.commissionValue === undefined
-    ? '—'
-    : commissionText({ type: seller.commissionType, value: seller.commissionValue })
-
-/** Alta, edición y baja de vendedores con su comisión. */
+/**
+ * Vendedores: usuarios del sistema asignados para vender. Al asignarlos reciben el rol
+ * Vendedor. No tienen comisión propia: se fija en la oferta (por animal o lote) o al vender.
+ */
 export function SellersTab() {
   const toast = useToast()
+  const canManage = useAuth().can(PERMISSIONS.USERS_ASSIGN_ROLES)
   const { data: sellers, isPending, isError, error } = useSellers()
   const remove = useDeleteSeller()
   const [form, setForm] = useState<{ seller: Seller | null } | null>(null)
@@ -36,11 +32,15 @@ export function SellersTab() {
 
   return (
     <div className="stack">
-      <div className="row">
-        <Button icon="plus" onClick={() => setForm({ seller: null })}>
-          Nuevo vendedor
-        </Button>
-      </div>
+      {canManage ? (
+        <div className="row">
+          <Button icon="plus" onClick={() => setForm({ seller: null })}>
+            Asignar vendedor
+          </Button>
+        </div>
+      ) : (
+        <Alert tone="info">Para asignar vendedores hace falta el permiso de asignar roles a los usuarios.</Alert>
+      )}
       {isPending && <Spinner />}
       {isError && <Alert tone="error">{getErrorMessage(error)}</Alert>}
       {sellers && (
@@ -51,7 +51,6 @@ export function SellersTab() {
                 <th>Vendedor</th>
                 <th>Teléfono</th>
                 <th>Usuario</th>
-                <th>Comisión</th>
                 <th>Estado</th>
                 <th className="table__actions" aria-label="Acciones" />
               </tr>
@@ -59,7 +58,7 @@ export function SellersTab() {
             <tbody>
               {sellers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="table__empty">
+                  <td colSpan={5} className="table__empty">
                     <div className="empty">
                       <Icon name="user" size={28} />
                       Todavía no hay vendedores.
@@ -74,42 +73,37 @@ export function SellersTab() {
                   </td>
                   <td className="nowrap">{s.phone ?? '—'}</td>
                   <td>
-                    {s.user ? (
-                      <>
-                        {s.user.name} <span className="muted small">({s.user.username})</span>
-                      </>
-                    ) : (
-                      <span className="muted">Sin usuario</span>
-                    )}
+                    {s.user ? s.user.username : <span className="muted">Sin usuario: edítelo y elija uno</span>}
                   </td>
-                  <td>{sellerCommission(s)}</td>
                   <td>
                     {s.isActive ? <Badge tone="success">Activo</Badge> : <Badge tone="neutral">Desactivado</Badge>}
                   </td>
                   <td className="table__actions">
-                    <span className="row">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={`Editar ${s.name}`}
-                        title="Editar"
-                        onClick={() => setForm({ seller: s })}
-                      >
-                        <Icon name="edit" />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn--danger"
-                        aria-label={`Eliminar ${s.name}`}
-                        title="Eliminar"
-                        onClick={() => {
-                          remove.reset()
-                          setDeleting(s)
-                        }}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </span>
+                    {canManage && (
+                      <span className="row">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`Editar ${s.name}`}
+                          title="Editar"
+                          onClick={() => setForm({ seller: s })}
+                        >
+                          <Icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--danger"
+                          aria-label={`Eliminar ${s.name}`}
+                          title="Eliminar"
+                          onClick={() => {
+                            remove.reset()
+                            setDeleting(s)
+                          }}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -121,8 +115,8 @@ export function SellersTab() {
       <Dialog
         open={!!form}
         onClose={() => setForm(null)}
-        title={form?.seller ? 'Editar vendedor' : 'Nuevo vendedor'}
-        description="La comisión queda fija en cada venta: cambiarla solo afecta a las ventas siguientes. La de una oferta o una venta gana sobre esta."
+        title={form?.seller ? 'Editar vendedor' : 'Asignar vendedor'}
+        description="Elija un usuario del sistema: sus datos son los del usuario y recibe el rol «Vendedor» con los accesos para vender. La comisión se fija en la oferta de cada animal o lote (si no, 10 %)."
         size="sm"
         bare
       >
@@ -133,8 +127,8 @@ export function SellersTab() {
         title="Eliminar vendedor"
         message={
           <>
-            Se eliminará a <strong>{deleting?.name}</strong>. Si ya tiene ventas no se puede eliminar: edítelo y
-            desactívelo.
+            Se eliminará a <strong>{deleting?.name}</strong> como vendedor y su usuario perderá el rol «Vendedor».
+            Si ya tiene ventas no se puede eliminar: edítelo y desactívelo.
           </>
         }
         confirmLabel="Eliminar"
@@ -158,91 +152,63 @@ export function SellersTab() {
 function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void }) {
   const toast = useToast()
   const save = useSaveSeller()
-  const [name, setName] = useState(seller?.name ?? '')
-  const [phone, setPhone] = useState(seller?.phone ?? '')
-  const [type, setType] = useState<CommissionType>(seller?.commissionType ?? 'PERCENT')
-  const [value, setValue] = useState(seller?.commissionValue?.toString().replace('.', ',') ?? '')
+  const { data: sellers } = useSellers()
   const [isActive, setIsActive] = useState(seller?.isActive ?? true)
   const [userId, setUserId] = useState(seller?.user?.id ?? '')
-  const canListUsers = useAuth().can(PERMISSIONS.USERS_READ)
   const [error, setError] = useState<string | null>(null)
+  // Datos del usuario elegido: se muestran solo para revisar (se editan en Usuarios).
+  const { data: user, isFetching: loadingUser } = useUser(userId || undefined)
+  // Usuarios que ya son vendedores de otro: no se ofrecen.
+  const taken = new Set((sellers ?? []).filter((s) => s.id !== seller?.id && s.user).map((s) => s.user!.id))
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    // A diferencia de un precio, la comisión puede ser 0.
-    const commissionValue = parsePrice(value)
-    const problem =
-      commissionValue === null
-        ? 'La comisión debe ser un número de 0 en adelante, con hasta 2 decimales.'
-        : type === 'PERCENT' && commissionValue > 100
-          ? 'El porcentaje no puede pasar de 100.'
-          : null
-    setError(problem)
-    if (problem || commissionValue === null) return
+    if (!userId) {
+      setError('Busque y elija el usuario.')
+      return
+    }
+    setError(null)
     save.mutate(
-      {
-        id: seller?.id,
-        body: {
-          name: name.trim(),
-          phone: nullable(phone),
-          commissionType: type,
-          commissionValue,
-          isActive,
-          userId: userId || null,
-        },
-      },
+      { id: seller?.id, body: { userId, ...(seller ? { isActive } : {}) } },
       {
         onSuccess: () => {
-          toast.show(seller ? 'Vendedor actualizado' : 'Vendedor registrado')
+          toast.show(seller ? 'Vendedor actualizado' : 'Vendedor asignado')
           onDone()
         },
       },
     )
   }
 
+  const shown = user && user.id === userId ? user : null
+  const placeholder = loadingUser ? 'Cargando…' : 'Elija un usuario'
+
   return (
     <form className="dialog__form" onSubmit={handleSubmit}>
       <div className="dialog__body">
+        <UserSearch
+          selectedId={userId}
+          taken={taken}
+          onSelect={(id) => {
+            setUserId(id)
+            setError(null)
+          }}
+        />
         {(error || save.isError) && <Alert tone="error">{error ?? getErrorMessage(save.error)}</Alert>}
-        <TextField
-          label="Nombre"
-          required
-          autoFocus
-          maxLength={150}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField label="Teléfono" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <SelectField label="Comisión" value={type} onChange={(e) => setType(e.target.value as CommissionType)}>
-          {(Object.keys(COMMISSION_TYPE_LABELS) as CommissionType[]).map((t) => (
-            <option key={t} value={t}>
-              {COMMISSION_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </SelectField>
-        <TextField
-          label={type === 'PERCENT' ? 'Porcentaje (%)' : 'Monto por animal (Bs)'}
-          required
-          inputMode="decimal"
-          hint={
-            type === 'PERCENT'
-              ? 'Del precio de cada animal vendido, ya con su parte del descuento.'
-              : 'Por cada animal vendido.'
-          }
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        {canListUsers ? (
-          <UserSelect value={userId} current={seller?.user ?? null} onChange={setUserId} />
-        ) : (
-          seller?.user && (
-            <TextField label="Usuario" value={`${seller.user.name} (${seller.user.username})`} disabled />
-          )
-        )}
+        <TextField label="Nombre" value={shown?.fullName ?? ''} placeholder={placeholder} readOnly />
+        <div className="grid-2">
+          <TextField label="CI" value={shown ? (shown.ciNumber ?? 'Sin CI') : ''} placeholder={placeholder} readOnly />
+          <TextField
+            label="Teléfono"
+            value={shown ? (shown.phone ?? 'Sin teléfono') : ''}
+            placeholder={placeholder}
+            readOnly
+          />
+        </div>
+        {shown && <small className="field__hint">Para corregir estos datos, edite el usuario en Usuarios.</small>}
         {seller && (
           <label className="checkbox">
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-            <span>Activo (se ofrece en las ventas nuevas)</span>
+            <span>Activo (se ofrece en las ventas nuevas; desactivado, su usuario pierde el rol «Vendedor»)</span>
           </label>
         )}
       </div>
@@ -258,38 +224,64 @@ function SellerForm({ seller, onDone }: { seller: Seller | null; onDone(): void 
   )
 }
 
-/** Usuario con el que el vendedor entra al sistema y registra sus ventas. */
-function UserSelect({
-  value,
-  current,
-  onChange,
+/** Buscador de usuarios activos por nombre, CI o usuario; muestra los resultados debajo. */
+function UserSearch({
+  selectedId,
+  taken,
+  onSelect,
 }: {
-  value: string
-  current: Seller['user']
-  onChange(value: string): void
+  selectedId: string
+  taken: Set<string>
+  onSelect(id: string): void
 }) {
-  const { data, isPending } = useUsers({ status: 'ACTIVE', limit: 100 })
-  const users = data?.items ?? []
+  const [search, setSearch] = useState('')
+  const term = useDebouncedValue(search.trim())
+  const { data, isFetching } = useUsers({ status: 'ACTIVE', search: term || undefined, limit: 8 })
+  const users = (data?.items ?? []).filter((u) => !taken.has(u.id))
+
   return (
-    <SelectField
-      label="Usuario"
-      hint="Con él registra sus ventas, que quedan a su nombre. Dele el rol «Vendedor»."
-      value={value}
-      disabled={isPending}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">Sin usuario</option>
-      {/* El vinculado puede estar desactivado: se muestra igual. */}
-      {current && !users.some((u) => u.id === current.id) && (
-        <option value={current.id}>
-          {current.name} ({current.username})
-        </option>
-      )}
-      {users.map((u) => (
-        <option key={u.id} value={u.id}>
-          {u.fullName} ({u.username})
-        </option>
-      ))}
-    </SelectField>
+    <div className="field user-search">
+      <label htmlFor="seller-user-search">
+        Buscar usuario
+        <span className="field__required" aria-hidden="true">
+          {' '}
+          *
+        </span>
+      </label>
+      <div className="input-icon">
+        <Icon name="search" />
+        <input
+          id="seller-user-search"
+          className="input"
+          type="search"
+          autoComplete="off"
+          autoFocus
+          placeholder="Nombre, CI o usuario"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      <ul className="user-search__list" role="listbox" aria-label="Usuarios">
+        {users.length === 0 && (
+          <li className="user-search__empty">{isFetching ? 'Buscando…' : 'No hay usuarios disponibles.'}</li>
+        )}
+        {users.map((u) => (
+          <li key={u.id}>
+            <button
+              type="button"
+              role="option"
+              aria-selected={u.id === selectedId}
+              className="user-search__option"
+              onClick={() => onSelect(u.id)}
+            >
+              <span>
+                {u.fullName} <span className="muted small">({u.username})</span>
+              </span>
+              <span className="muted small">{u.ciNumber ? `CI ${u.ciNumber}` : 'Sin CI'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

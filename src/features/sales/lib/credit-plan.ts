@@ -17,6 +17,8 @@ function addMonths(date: string, months: number): string {
 function nextDate(date: string, frequency: InstallmentFrequency, n: number): string {
   if (frequency === 'WEEKLY') return addDaysIso(date, 7 * n)
   if (frequency === 'BIWEEKLY') return addDaysIso(date, 14 * n)
+  if (frequency === 'QUARTERLY') return addMonths(date, 3 * n)
+  if (frequency === 'SEMIANNUAL') return addMonths(date, 6 * n)
   return addMonths(date, n)
 }
 

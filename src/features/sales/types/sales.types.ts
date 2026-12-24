@@ -27,7 +27,7 @@ export type OfferCloseReason = 'WITHDRAWN' | 'SOLD' | 'EXITED'
 export type Currency = 'BOB' | 'USD'
 /** PAYMENT: pago del cliente. REFUND: dinero devuelto al cliente. */
 export type PaymentKind = 'PAYMENT' | 'REFUND'
-export type InstallmentFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'
+export type InstallmentFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL'
 export type InstallmentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'CANCELLED'
 
 /** Comisión de un animal: porcentaje de su precio o monto fijo en Bs por animal. */
@@ -54,6 +54,8 @@ export const INSTALLMENT_FREQUENCY_LABELS: Record<InstallmentFrequency, string> 
   WEEKLY: 'Semanal',
   BIWEEKLY: 'Quincenal',
   MONTHLY: 'Mensual',
+  QUARTERLY: 'Trimestral',
+  SEMIANNUAL: 'Semestral',
 }
 export const INSTALLMENT_STATUS_LABELS: Record<InstallmentStatus, string> = {
   PENDING: 'Pendiente',
@@ -156,20 +158,13 @@ export interface Seller {
   name: string
   phone: string | null
   isActive: boolean
-  /** Solo con `sales:commissions`. */
-  commissionType?: CommissionType
-  commissionValue?: number
-  /** Usuario con el que vende; null: no tiene. */
+  /** Usuario con el que vende (nombre y teléfono son los suyos); null solo en vendedores antiguos. */
   user: { id: string; username: string; name: string } | null
 }
 
+/** El vendedor es un usuario del sistema: recibe el rol Vendedor. */
 export interface SellerInput {
-  name: string
-  phone: string | null
-  commissionType: CommissionType
-  commissionValue: number
-  /** null: sin usuario. */
-  userId: string | null
+  userId: string
 }
 
 // ---------- Oferta y reservas ----------

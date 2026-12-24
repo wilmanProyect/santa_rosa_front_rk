@@ -273,3 +273,42 @@
 .return-lines__row.is-returned {
   color: var(--color-muted);
 }
+
+/* Buscador de usuarios al asignar un vendedor */
+.user-search__list {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.user-search__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.user-search__option:hover {
+  background: var(--color-surface-2);
+}
+.user-search__option[aria-selected='true'] {
+  background: var(--color-accent-soft);
+  font-weight: 600;
+}
+.user-search__empty {
+  padding: 10px;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
