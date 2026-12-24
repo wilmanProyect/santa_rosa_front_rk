@@ -5,6 +5,7 @@ import { BACKUPS_ROUTES } from '@/features/backups'
 import { CONTROLS_ROUTES } from '@/features/controls'
 import { HEALTH_ROUTES } from '@/features/health'
 import { INDICATORS_ROUTES } from '@/features/indicators'
+import { INVENTORY_ROUTES } from '@/features/inventory'
 import { LOCATIONS_ROUTES } from '@/features/locations'
 import { REPRODUCTION_ROUTES } from '@/features/reproduction'
 import { REVIEWS_ROUTES } from '@/features/reviews'
@@ -155,6 +156,15 @@ export const NAVIGATION: NavItem[] = [
     icon: 'chart',
     group: 'Comercialización',
     permissions: [PERMISSIONS.SALES_READ, PERMISSIONS.SALES_READ_ALL, PERMISSIONS.ANIMALS_READ_PRICE],
+  },
+  {
+    to: INVENTORY_ROUTES.list,
+    label: 'Inventario',
+    description: 'Alimentos, medicamentos, herramientas y equipos: existencias, compras, consumos y costos.',
+    icon: 'box',
+    group: 'Inventario',
+    alsoActiveOn: [INVENTORY_ROUTES.movements, INVENTORY_ROUTES.costs, '/inventario/articulos'],
+    permissions: [PERMISSIONS.INVENTORY_READ],
   },
   {
     to: INDICATORS_ROUTES.dashboard,

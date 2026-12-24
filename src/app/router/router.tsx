@@ -20,6 +20,13 @@ import {
 import { ControlsPage, CONTROLS_ROUTES } from '@/features/controls'
 import { IndicatorsPage, INDICATORS_ROUTES } from '@/features/indicators'
 import {
+  InventoryCostsPage,
+  InventoryItemPage,
+  InventoryMovementsPage,
+  InventoryPage,
+  INVENTORY_ROUTES,
+} from '@/features/inventory'
+import {
   AnimalGroupDetailPage,
   AnimalGroupsPage,
   LocationDetailPage,
@@ -181,6 +188,18 @@ export const router = createBrowserRouter([
             ],
           },
           { path: SALES_ROUTES.exchangeRates, element: <ExchangeRatesPage /> },
+          {
+            element: <RequirePermission permissions={[PERMISSIONS.INVENTORY_READ]} />,
+            children: [
+              { path: INVENTORY_ROUTES.list, element: <InventoryPage /> },
+              { path: INVENTORY_ROUTES.detailPattern, element: <InventoryItemPage /> },
+              { path: INVENTORY_ROUTES.movements, element: <InventoryMovementsPage /> },
+            ],
+          },
+          {
+            element: <RequirePermission permissions={[PERMISSIONS.INVENTORY_READ, PERMISSIONS.INVENTORY_READ_COSTS]} />,
+            children: [{ path: INVENTORY_ROUTES.costs, element: <InventoryCostsPage /> }],
+          },
           {
             element: <RequirePermission permissions={[PERMISSIONS.INDICATORS_READ, PERMISSIONS.ANIMALS_READ]} />,
             children: [{ path: INDICATORS_ROUTES.dashboard, element: <IndicatorsPage /> }],

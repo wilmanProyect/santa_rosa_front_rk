@@ -69,6 +69,13 @@ export const PERMISSIONS = {
   SALES_RETURN: 'sales:return',
   EXCHANGE_RATES_MANAGE: 'exchange-rates:manage',
 
+  INVENTORY_READ: 'inventory:read',
+  INVENTORY_READ_COSTS: 'inventory:read-costs',
+  INVENTORY_MANAGE: 'inventory:manage',
+  INVENTORY_PURCHASE: 'inventory:purchase',
+  INVENTORY_MOVE: 'inventory:move',
+  INVENTORY_ADJUST: 'inventory:adjust',
+
   INDICATORS_READ: 'indicators:read',
   BACKUPS_RESTORE: 'backups:restore',
 

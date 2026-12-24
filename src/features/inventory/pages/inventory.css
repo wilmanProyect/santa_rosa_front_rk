@@ -1,0 +1,43 @@
+/* ---------- Inventario ---------- */
+
+.inv-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Stock en el mínimo o por debajo. */
+.inv-low strong {
+  color: var(--color-danger);
+}
+
+/* Entradas y salidas en el historial. */
+.inv-in {
+  color: var(--color-success, var(--chart-series));
+}
+.inv-out {
+  color: var(--color-text);
+}
+
+.inv-alerts {
+  display: grid;
+  gap: 8px;
+}
+.inv-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Total de una compra, bajo el precio. */
+.inv-total {
+  margin: 0;
+}
+
+.inventory .ind-grid .table td,
+.inventory .ind-grid .table th {
+  padding-inline: 16px;
+}

@@ -9,6 +9,8 @@ import { useSalesAccess } from '../lib/permissions'
 import { formatRate, parseRate } from '../lib/sale-money'
 import { SALES_ROUTES } from '../routes'
 import { CURRENCIES, CURRENCY_SYMBOLS, type Currency, type ExchangeRate } from '../types/sales.types'
+// El aviso y el diálogo también se usan fuera de Comercialización (compras del inventario).
+import '../pages/sales.css'
 
 /** Diferencia con el último valor a partir de la cual se pide confirmación (un error de tipeo). */
 const SUSPICIOUS_CHANGE = 0.1
