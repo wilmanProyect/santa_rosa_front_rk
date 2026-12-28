@@ -41,3 +41,23 @@
 .inventory .ind-grid .table th {
   padding-inline: 16px;
 }
+
+/* Artículo con miniatura de su foto principal */
+.inv-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.inv-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--color-surface-muted, rgba(0, 0, 0, 0.05));
+}
+.inv-thumb--empty {
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+}

@@ -10,16 +10,48 @@ export type ProductCategory =
   | 'ANTI_INFLAMMATORY'
   | 'VITAMIN_MINERAL'
   | 'DISINFECTANT'
+  | 'HORMONAL'
+  | 'WOUND_CARE'
   | 'OTHER'
 
 export const PRODUCT_CATEGORY_LABELS: Record<ProductCategory, string> = {
   VACCINE: 'Vacuna',
-  INTERNAL_ANTIPARASITIC: 'Antiparasitario interno',
+  INTERNAL_ANTIPARASITIC: 'Desparasitante (antiparasitario interno)',
   EXTERNAL_ANTIPARASITIC: 'Antiparasitario externo',
   ANTIBIOTIC: 'Antibiótico',
   ANTI_INFLAMMATORY: 'Antiinflamatorio',
   VITAMIN_MINERAL: 'Vitaminas y minerales',
   DISINFECTANT: 'Desinfectante',
+  HORMONAL: 'Hormonal / reproductivo',
+  WOUND_CARE: 'Cicatrizante / curabichera',
+  OTHER: 'Otro',
+}
+
+/** Tipo de medicamento: su forma farmacéutica. */
+export type DosageForm =
+  | 'INJECTABLE'
+  | 'ORAL_LIQUID'
+  | 'TABLET'
+  | 'POWDER'
+  | 'POUR_ON'
+  | 'SPRAY'
+  | 'OINTMENT'
+  | 'BATH'
+  | 'INTRAMAMMARY'
+  | 'DEVICE'
+  | 'OTHER'
+
+export const DOSAGE_FORM_LABELS: Record<DosageForm, string> = {
+  INJECTABLE: 'Inyectable',
+  ORAL_LIQUID: 'Oral líquido (drench)',
+  TABLET: 'Comprimido o bolo',
+  POWDER: 'Polvo, premezcla o sales',
+  POUR_ON: 'Pour-on',
+  SPRAY: 'Spray o aerosol',
+  OINTMENT: 'Pomada, crema o gel',
+  BATH: 'Baño o aspersión',
+  INTRAMAMMARY: 'Intramamario',
+  DEVICE: 'Implante o dispositivo (esponja)',
   OTHER: 'Otro',
 }
 
@@ -58,6 +90,7 @@ export interface VeterinaryProduct extends AuditFields {
   id: string
   name: string
   category: ProductCategory
+  dosageForm: DosageForm | null
   activeIngredient: string | null
   concentration: string | null
   manufacturer: string | null
@@ -85,6 +118,7 @@ export interface ProductFilters {
 export interface ProductRequest {
   name?: string
   category?: ProductCategory
+  dosageForm?: DosageForm | null
   activeIngredient?: string | null
   concentration?: string | null
   manufacturer?: string | null

@@ -4,10 +4,12 @@ import { nullable, optional } from '@/shared/lib/format'
 import { Alert, Button, Dialog, SelectField, TextAreaField, TextField, useToast } from '@/shared/ui'
 import { useSaveProduct } from '../hooks/useHealth'
 import {
+  DOSAGE_FORM_LABELS,
   DOSE_UNIT_LABELS,
   PRODUCT_CATEGORY_LABELS,
   ROUTE_LABELS,
   type AdministrationRoute,
+  type DosageForm,
   type DoseUnit,
   type ProductCategory,
   type ProductRequest,
@@ -58,6 +60,7 @@ function ProductForm({ product, onDone }: { product: VeterinaryProduct | null; o
   const [texts, setTexts] = useState<Record<TextKey, string>>(() =>
     Object.fromEntries(TEXT_FIELDS.map((k) => [k, product?.[k] ?? ''])) as Record<TextKey, string>,
   )
+  const [dosageForm, setDosageForm] = useState<DosageForm | ''>(product?.dosageForm ?? '')
   const [doseUnit, setDoseUnit] = useState<DoseUnit | ''>(product?.doseUnit ?? '')
   const [route, setRoute] = useState<AdministrationRoute | ''>(product?.defaultRoute ?? '')
   const [forSheep, setForSheep] = useState(product?.forSheep ?? true)
@@ -74,6 +77,7 @@ function ProductForm({ product, onDone }: { product: VeterinaryProduct | null; o
     const all: ProductRequest = {
       name: name.trim(),
       category: category as ProductCategory,
+      dosageForm: dosageForm || null,
       doseUnit: doseUnit || null,
       defaultRoute: route || null,
       forSheep,
@@ -153,6 +157,18 @@ function ProductForm({ product, onDone }: { product: VeterinaryProduct | null; o
             {(Object.keys(PRODUCT_CATEGORY_LABELS) as ProductCategory[]).map((c) => (
               <option key={c} value={c}>
                 {PRODUCT_CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Tipo de medicamento"
+            value={dosageForm}
+            onChange={(e) => setDosageForm(e.target.value as DosageForm | '')}
+          >
+            <option value="">Sin indicar</option>
+            {(Object.keys(DOSAGE_FORM_LABELS) as DosageForm[]).map((f) => (
+              <option key={f} value={f}>
+                {DOSAGE_FORM_LABELS[f]}
               </option>
             ))}
           </SelectField>

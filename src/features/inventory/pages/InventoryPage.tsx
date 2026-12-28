@@ -8,20 +8,31 @@ import { InventoryHeader } from '../components/InventoryHeader'
 import { ItemBadges } from '../components/ItemBadges'
 import { ItemFormDialog } from '../components/ItemFormDialog'
 import { useInventoryItems, useInventorySummary } from '../hooks/useInventory'
-import { formatQuantity, useInventoryAccess } from '../lib/inventory'
+import { PRODUCT_CATEGORY_LABELS, type ProductCategory } from '@/features/health'
+import { conditionSummary, formatQuantity, healthSummary, useInventoryAccess } from '../lib/inventory'
 import { INVENTORY_ROUTES } from '../routes'
 import {
   CATEGORIES,
   CATEGORY_LABELS,
+  CONDITION_LABELS,
+  CONDITIONS,
+  SUPPLY_TYPE_LABELS,
+  SUPPLY_TYPES,
+  type AssetCondition,
   type InventoryAlert,
   type InventoryCategory,
   type InventoryStatusFilter,
   type InventorySummary,
+  type VetSupplyType,
+  isDurable,
 } from '../types/inventory.types'
 import './inventory.css'
 
 const PAGE_SIZE = 20
 type CategoryTab = InventoryCategory | 'ALL'
+
+/** Pestañas con herramientas o equipos: se filtran por estado. */
+const ASSET_TABS: ReadonlySet<CategoryTab> = new Set(['VET_SUPPLY', 'TOOL', 'EQUIPMENT'])
 
 export function InventoryPage() {
   const navigate = useNavigate()
@@ -30,18 +41,31 @@ export function InventoryPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<InventoryStatusFilter>('ACTIVE')
   const [alert, setAlert] = useState<InventoryAlert | ''>('')
+  const [productCategory, setProductCategory] = useState<ProductCategory | ''>('')
+  const [supplyType, setSupplyType] = useState<VetSupplyType | ''>('')
+  const [condition, setCondition] = useState<AssetCondition | ''>('')
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const summary = useInventorySummary()
   const { data, isPending, isError, error, isFetching } = useInventoryItems({
     category: category === 'ALL' ? undefined : category,
+    productCategory: (category === 'MEDICINE' && productCategory) || undefined,
+    supplyType: (category === 'VET_SUPPLY' && supplyType) || undefined,
+    condition: (ASSET_TABS.has(category) && condition) || undefined,
     search: search.trim() || undefined,
     status,
     alert: alert || undefined,
     page,
     limit: PAGE_SIZE,
   })
-  const filtered = category !== 'ALL' || !!search.trim() || status !== 'ACTIVE' || !!alert
+  const filtered =
+    category !== 'ALL' ||
+    !!search.trim() ||
+    status !== 'ACTIVE' ||
+    !!alert ||
+    !!productCategory ||
+    !!supplyType ||
+    !!condition
   const cols = access.seeCosts ? 6 : 5
 
   function showAlert(next: InventoryAlert) {
@@ -56,7 +80,7 @@ export function InventoryPage() {
     <div className="inventory indicators">
       <InventoryHeader
         current="existencias"
-        description="Alimentos, medicamentos, herramientas y equipos: cuánto hay, cuánto vale y qué hay que reponer. El stock cambia solo con compras, consumos, ajustes y bajas."
+        description="Alimentos, sanidad (medicamentos e insumos veterinarios), herramientas y equipos: cuánto hay, cuánto vale y qué hay que reponer. El stock cambia solo con compras, consumos, ajustes y bajas."
         actions={
           access.manage && (
             <Button icon="plus" onClick={() => setFormOpen(true)}>
@@ -79,6 +103,9 @@ export function InventoryPage() {
           value={category}
           onChange={(next) => {
             setCategory(next)
+            setProductCategory('')
+            setSupplyType('')
+            setCondition('')
             setPage(1)
           }}
         />
@@ -87,13 +114,73 @@ export function InventoryPage() {
             label="Buscar"
             className="visually-hidden-label"
             type="search"
-            placeholder="Buscar por nombre o descripción"
+            placeholder={
+              category === 'MEDICINE'
+                ? 'Buscar por nombre o principio activo'
+                : ASSET_TABS.has(category)
+                  ? 'Buscar por nombre, uso, responsable o n.º de serie'
+                  : 'Buscar por nombre o descripción'
+            }
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
           />
+          {category === 'MEDICINE' && (
+            <SelectField
+              label="Categoría"
+              className="visually-hidden-label"
+              value={productCategory}
+              onChange={(e) => {
+                setProductCategory(e.target.value as ProductCategory | '')
+                setPage(1)
+              }}
+            >
+              <option value="">Todas las categorías</option>
+              {(Object.keys(PRODUCT_CATEGORY_LABELS) as ProductCategory[]).map((c) => (
+                <option key={c} value={c}>
+                  {PRODUCT_CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          {category === 'VET_SUPPLY' && (
+            <SelectField
+              label="Tipo de insumo"
+              className="visually-hidden-label"
+              value={supplyType}
+              onChange={(e) => {
+                setSupplyType(e.target.value as VetSupplyType | '')
+                setPage(1)
+              }}
+            >
+              <option value="">Todos los tipos</option>
+              {SUPPLY_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {SUPPLY_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          {ASSET_TABS.has(category) && (
+            <SelectField
+              label="Estado de las unidades"
+              className="visually-hidden-label"
+              value={condition}
+              onChange={(e) => {
+                setCondition(e.target.value as AssetCondition | '')
+                setPage(1)
+              }}
+            >
+              <option value="">Cualquier estado</option>
+              {CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {CONDITION_LABELS[c]}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <SelectField
             label="Aviso"
             className="visually-hidden-label"
@@ -107,6 +194,7 @@ export function InventoryPage() {
             <option value="LOW_STOCK">Bajo el mínimo</option>
             <option value="EXPIRING">Por vencer</option>
             <option value="EXPIRED">Con saldo vencido</option>
+            <option value="REVIEW_DUE">Revisión pendiente</option>
           </SelectField>
           <SelectField
             label="Estado"
@@ -155,16 +243,36 @@ export function InventoryPage() {
                   {data.items.map((item) => (
                     <tr key={item.id} className="is-clickable" onClick={() => navigate(INVENTORY_ROUTES.detail(item.id))}>
                       <td>
-                        <Link
-                          to={INVENTORY_ROUTES.detail(item.id)}
-                          className="table__primary"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {item.name}
-                        </Link>
-                        {item.description && <div className="muted small">{item.description}</div>}
+                        <div className="inv-item">
+                          {item.primaryPhoto ? (
+                            <img className="inv-thumb" src={item.primaryPhoto.thumbnailUrl} alt="" loading="lazy" />
+                          ) : (
+                            isDurable(item) && (
+                              <span className="inv-thumb inv-thumb--empty" title="Sin foto">
+                                <Icon name="camera" size={16} />
+                              </span>
+                            )
+                          )}
+                          <div>
+                            <Link
+                              to={INVENTORY_ROUTES.detail(item.id)}
+                              className="table__primary"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {item.name}
+                            </Link>
+                            {item.category === 'MEDICINE' && healthSummary(item) && (
+                              <div className="small">{healthSummary(item)}</div>
+                            )}
+                            {item.description && <div className="muted small">{item.description}</div>}
+                            {isDurable(item) && item.purpose && <div className="muted small">Uso: {item.purpose}</div>}
+                          </div>
+                        </div>
                       </td>
-                      <td>{CATEGORY_LABELS[item.category]}</td>
+                      <td>
+                        {CATEGORY_LABELS[item.category]}
+                        {item.supplyType && <div className="muted small">{SUPPLY_TYPE_LABELS[item.supplyType]}</div>}
+                      </td>
                       <td className={`num nowrap${item.lowStock ? ' inv-low' : ''}`}>
                         <strong>{formatQuantity(item.stock, item.unit)}</strong>
                       </td>
@@ -176,6 +284,12 @@ export function InventoryPage() {
                       )}
                       <td>
                         <ItemBadges item={item} />
+                        {isDurable(item) && conditionSummary(item) && (
+                          <div className="muted small">{conditionSummary(item)}</div>
+                        )}
+                        {isDurable(item) && item.responsibles.length > 0 && (
+                          <div className="muted small">A cargo de {item.responsibles.join(', ')}</div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -209,6 +323,8 @@ function SummaryView({
   const lowCount = summary.lowStock.length
   const expiringCount = summary.expiring.length
   const expiredCount = summary.expired.length
+  const reviewCount = summary.reviewDue.length
+  const overdue = summary.reviewDue.filter((r) => r.overdue).length
   return (
     <>
       <StatTiles
@@ -223,7 +339,7 @@ function SummaryView({
           })),
         ]}
       />
-      {(lowCount > 0 || expiringCount > 0 || expiredCount > 0) && (
+      {(lowCount > 0 || expiringCount > 0 || expiredCount > 0 || reviewCount > 0) && (
         <div className="inv-alerts">
           {expiredCount > 0 && (
             <Alert tone="error">
@@ -237,6 +353,29 @@ function SummaryView({
                   {expiredCount > 3 && '…'}. No se usan en consumos: regístrelos como vencidos.
                 </span>
                 <Button size="sm" variant="secondary" onClick={() => onAlert('EXPIRED')}>
+                  Ver
+                </Button>
+              </div>
+            </Alert>
+          )}
+          {reviewCount > 0 && (
+            <Alert tone={overdue > 0 ? 'error' : 'warning'}>
+              <div className="inv-alert">
+                <span>
+                  <strong>
+                    {overdue > 0
+                      ? `${overdue} herramienta(s) o equipo(s) con la revisión vencida`
+                      : `${reviewCount} herramienta(s) o equipo(s) por revisar en los próximos ${summary.reviewSoonDays} días`}
+                  </strong>
+                  {overdue > 0 && overdue < reviewCount && ` y ${reviewCount - overdue} por revisar pronto`}:{' '}
+                  {[...summary.reviewDue]
+                    .sort((a, b) => a.nextReview.localeCompare(b.nextReview))
+                    .slice(0, 3)
+                    .map((r) => `${r.name} (${formatDate(r.nextReview)})`)
+                    .join(', ')}
+                  {reviewCount > 3 && '…'}
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => onAlert('REVIEW_DUE')}>
                   Ver
                 </Button>
               </div>

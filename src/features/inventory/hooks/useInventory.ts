@@ -1,12 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { healthKeys } from '@/features/health'
 import { inventoryApi } from '../api/inventory.api'
 import type {
   InventoryBatchInput,
   InventoryCostsFilters,
+  InventoryCustodyInput,
   InventoryItemFilters,
   InventoryItemInput,
   InventoryMovementFilters,
   InventoryMovementInput,
+  InventoryReviewInput,
 } from '../types/inventory.types'
 
 export const inventoryKeys = {
@@ -16,6 +19,7 @@ export const inventoryKeys = {
   item: (id: string) => [...inventoryKeys.all, 'item', id] as const,
   movements: (filters: InventoryMovementFilters) => [...inventoryKeys.all, 'movements', filters] as const,
   costs: (filters: InventoryCostsFilters) => [...inventoryKeys.all, 'costs', filters] as const,
+  responsibles: () => [...inventoryKeys.all, 'responsibles'] as const,
 }
 
 // ---------- Consultas ----------
@@ -23,11 +27,12 @@ export function useInventorySummary() {
   return useQuery({ queryKey: inventoryKeys.summary(), queryFn: inventoryApi.summary })
 }
 
-export function useInventoryItems(filters: InventoryItemFilters) {
+export function useInventoryItems(filters: InventoryItemFilters, enabled = true) {
   return useQuery({
     queryKey: inventoryKeys.items(filters),
     queryFn: ({ signal }) => inventoryApi.items(filters, signal),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
@@ -57,6 +62,16 @@ export function useInventoryCosts(filters: InventoryCostsFilters, enabled = true
   })
 }
 
+/** Responsables ya usados en herramientas y equipos, para sugerirlos. */
+export function useResponsibles(enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.responsibles(),
+    queryFn: inventoryApi.responsibles,
+    staleTime: 60_000,
+    enabled,
+  })
+}
+
 // ---------- Cambios ----------
 /** Cualquier cambio mueve stock, avisos, historial y costos: se refresca todo el inventario. */
 function useInvalidateInventory() {
@@ -66,10 +81,15 @@ function useInvalidateInventory() {
 
 export function useSaveItem() {
   const invalidate = useInvalidateInventory()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }: { id?: string; body: InventoryItemInput | Partial<InventoryItemInput> }) =>
       id ? inventoryApi.updateItem(id, body) : inventoryApi.createItem(body as InventoryItemInput),
-    onSuccess: invalidate,
+    onSuccess: (saved) => {
+      // Un medicamento guarda sus datos en el catálogo veterinario.
+      if (saved.category === 'MEDICINE') queryClient.invalidateQueries({ queryKey: healthKeys.products })
+      return invalidate()
+    },
   })
 }
 
@@ -104,4 +124,58 @@ export function useCreateMovement() {
 export function useDeleteMovement() {
   const invalidate = useInvalidateInventory()
   return useMutation({ mutationFn: (id: string) => inventoryApi.removeMovement(id), onSuccess: invalidate })
+}
+
+/** Estado y responsable de un ingreso de herramientas o equipos. */
+export function useUpdateCustody() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({
+    mutationFn: ({ batchId, body }: { batchId: string; body: InventoryCustodyInput }) =>
+      inventoryApi.updateCustody(batchId, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Fotos: subir, describir, marcar principal y eliminar. */
+export function useUploadItemPhoto() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({
+    mutationFn: ({ itemId, file, description }: { itemId: string; file: File; description?: string }) =>
+      inventoryApi.uploadPhoto(itemId, file, description),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateItemPhoto() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({
+    mutationFn: ({ id, description }: { id: string; description: string | null }) =>
+      inventoryApi.updatePhoto(id, description),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetPrimaryItemPhoto() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({ mutationFn: (id: string) => inventoryApi.setPrimaryPhoto(id), onSuccess: invalidate })
+}
+
+export function useDeleteItemPhoto() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({ mutationFn: (id: string) => inventoryApi.removePhoto(id), onSuccess: invalidate })
+}
+
+/** Revisiones de herramientas y equipos. */
+export function useCreateReview() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({
+    mutationFn: ({ batchId, body }: { batchId: string; body: InventoryReviewInput }) =>
+      inventoryApi.createReview(batchId, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteReview() {
+  const invalidate = useInvalidateInventory()
+  return useMutation({ mutationFn: (id: string) => inventoryApi.removeReview(id), onSuccess: invalidate })
 }

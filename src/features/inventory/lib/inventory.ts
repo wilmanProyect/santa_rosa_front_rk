@@ -1,14 +1,45 @@
 import { useAuth } from '@/features/auth'
+import { DOSAGE_FORM_LABELS, PRODUCT_CATEGORY_LABELS } from '@/features/health'
 import { PERMISSIONS } from '@/shared/config/permissions'
 import {
+  CONDITIONS,
+  CONDITION_LABELS,
   KG_PER,
   PACKAGES,
   PURCHASE_UNIT_NAMES,
+  SUPPLY_TYPE_LABELS,
   UNIT_SHORT,
   WHOLE_UNITS,
+  type InventoryItem,
   type InventoryUnit,
   type PurchaseUnit,
 } from '../types/inventory.types'
+
+/**
+ * Resumen de sanidad bajo el nombre: en un medicamento, su categoría, tipo y
+ * principio activo ("Desparasitante · Inyectable · Ivermectina 1 %"); en un
+ * insumo veterinario, su tipo. Null en los demás.
+ */
+export function healthSummary(item: Pick<InventoryItem, 'category' | 'supplyType' | 'veterinaryProduct'>): string | null {
+  if (item.category === 'VET_SUPPLY' && item.supplyType) return SUPPLY_TYPE_LABELS[item.supplyType]
+  const p = item.veterinaryProduct
+  if (item.category !== 'MEDICINE' || !p) return null
+  const ingredient = [p.activeIngredient, p.concentration].filter(Boolean).join(' ')
+  return [PRODUCT_CATEGORY_LABELS[p.category], p.dosageForm && DOSAGE_FORM_LABELS[p.dosageForm], ingredient]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * Herramientas y equipos: unidades con saldo por estado, de mejor a peor
+ * ("Bueno: 3 · Necesita reparación: 1"). Null si no hay.
+ */
+export function conditionSummary(item: Pick<InventoryItem, 'conditions' | 'unit'>): string | null {
+  const c = item.conditions
+  if (!c) return null
+  const parts = CONDITIONS.filter((k) => c[k]).map((k) => `${CONDITION_LABELS[k]}: ${quantityFormat.format(c[k]!)}`)
+  return parts.length ? parts.join(' · ') : null
+}
 
 /** Qué puede hacer el usuario en el inventario. */
 export function useInventoryAccess() {
@@ -22,8 +53,10 @@ export function useInventoryAccess() {
     purchase: can(PERMISSIONS.INVENTORY_PURCHASE) && seeCosts,
     /** Consumos. */
     move: can(PERMISSIONS.INVENTORY_MOVE),
-    /** Ajustes y bajas. */
+    /** Ajustes y bajas; estado, responsable y revisiones de herramientas y equipos. */
     adjust: can(PERMISSIONS.INVENTORY_ADJUST),
+    /** Subir y cambiar fotos. */
+    photos: can(PERMISSIONS.INVENTORY_MANAGE) || can(PERMISSIONS.INVENTORY_ADJUST),
   }
 }
 

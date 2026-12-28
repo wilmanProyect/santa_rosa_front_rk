@@ -154,6 +154,12 @@ a {
 .muted {
   color: var(--color-muted);
 }
+.text-danger {
+  color: var(--color-danger);
+}
+.text-warning {
+  color: var(--color-warning);
+}
 .small {
   font-size: 0.85rem;
 }

@@ -4,12 +4,15 @@ import type {
   InventoryBatchInput,
   InventoryCosts,
   InventoryCostsFilters,
+  InventoryCustodyInput,
   InventoryItem,
   InventoryItemDetail,
   InventoryItemFilters,
   InventoryItemInput,
   InventoryMovement,
   InventoryMovementFilters,
+  InventoryPhoto,
+  InventoryReviewInput,
   UploadedInventoryProof,
   InventoryMovementInput,
   InventorySummary,
@@ -40,6 +43,36 @@ export const inventoryApi = {
 
   updateBatch: (id: string, body: Partial<InventoryBatchInput>) =>
     http<InventoryItemDetail>(`/inventory/batches/${id}`, { method: 'PATCH', body }),
+
+  /** Estado y responsable de un ingreso de herramientas o equipos (inventory:adjust). */
+  updateCustody: (id: string, body: InventoryCustodyInput) =>
+    http<InventoryItemDetail>(`/inventory/batches/${id}/custody`, { method: 'PATCH', body }),
+
+  /** Fotos (JPG, PNG o WEBP, hasta 15 MB). Herramientas y equipos necesitan una antes del primer ingreso. */
+  photos: (itemId: string) => http<InventoryPhoto[]>(`/inventory/items/${itemId}/photos`),
+
+  uploadPhoto: (itemId: string, file: File, description?: string) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (description) form.append('description', description)
+    return http<InventoryPhoto>(`/inventory/items/${itemId}/photos`, { method: 'POST', body: form })
+  },
+
+  updatePhoto: (id: string, description: string | null) =>
+    http<InventoryPhoto[]>(`/inventory/photos/${id}`, { method: 'PATCH', body: { description } }),
+
+  setPrimaryPhoto: (id: string) => http<InventoryPhoto[]>(`/inventory/photos/${id}/primary`, { method: 'PUT' }),
+
+  removePhoto: (id: string) => http<InventoryPhoto[]>(`/inventory/photos/${id}`, { method: 'DELETE' }),
+
+  /** Revisión del estado de un ingreso (inventory:adjust). */
+  createReview: (batchId: string, body: InventoryReviewInput) =>
+    http<InventoryItemDetail>(`/inventory/batches/${batchId}/reviews`, { method: 'POST', body }),
+
+  removeReview: (id: string) => http<InventoryItemDetail>(`/inventory/reviews/${id}`, { method: 'DELETE' }),
+
+  /** Responsables ya usados, para sugerirlos. */
+  responsibles: () => http<string[]>('/inventory/responsibles'),
 
   removeBatch: (id: string) => http<InventoryItemDetail>(`/inventory/batches/${id}`, { method: 'DELETE' }),
 

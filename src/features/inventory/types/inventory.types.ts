@@ -1,6 +1,15 @@
+import type {
+  AdministrationRoute,
+  DosageForm,
+  DoseUnit,
+  ProductCategory,
+  ProductRequest,
+} from '@/features/health'
 import type { EntityRef, PaginationParams } from '@/shared/types/api.types'
 
-export type InventoryCategory = 'FEED' | 'MEDICINE' | 'TOOL' | 'EQUIPMENT'
+export type InventoryCategory = 'FEED' | 'MEDICINE' | 'VET_SUPPLY' | 'TOOL' | 'EQUIPMENT'
+/** Tipo de insumo veterinario. */
+export type VetSupplyType = 'EQUIPMENT' | 'INSTRUMENT' | 'ACCESSORY' | 'CONSUMABLE'
 export type InventoryUnit = 'KG' | 'G' | 'L' | 'ML' | 'M' | 'UNIT' | 'DOSE' | 'TABLET' | 'BAG' | 'BALE'
 /** Medidas de compra que se convierten a kg (medidas bolivianas). */
 export type MassMeasure = 'QUINTAL' | 'ARROBA' | 'POUND' | 'TON'
@@ -10,16 +19,67 @@ export type InventoryMovementType = 'CONSUMPTION' | 'ADJUSTMENT_IN' | 'ADJUSTMEN
 export type InventoryHistoryType = InventoryMovementType | 'PURCHASE'
 export type InventoryBatchStatus = 'OK' | 'EXPIRING' | 'EXPIRED' | 'EMPTY'
 export type InventoryCurrency = 'BOB' | 'USD'
-export type InventoryAlert = 'LOW_STOCK' | 'EXPIRING' | 'EXPIRED'
+export type InventoryAlert = 'LOW_STOCK' | 'EXPIRING' | 'EXPIRED' | 'REVIEW_DUE'
+/** Revisión de un ingreso: al día, próxima (15 días) o vencida. */
+export type ReviewStatus = 'OK' | 'DUE_SOON' | 'OVERDUE'
 export type InventoryStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL'
+/** Estado de una herramienta o equipo (de cada ingreso). */
+export type AssetCondition = 'NEW' | 'GOOD' | 'FAIR' | 'NEEDS_REPAIR' | 'IN_REPAIR' | 'OUT_OF_SERVICE'
+
+export const CONDITION_LABELS: Record<AssetCondition, string> = {
+  NEW: 'Nuevo',
+  GOOD: 'Bueno',
+  FAIR: 'Regular',
+  NEEDS_REPAIR: 'Necesita reparación',
+  IN_REPAIR: 'En reparación',
+  OUT_OF_SERVICE: 'Fuera de servicio',
+}
+export const CONDITIONS = Object.keys(CONDITION_LABELS) as AssetCondition[]
+
+/** Revisión periódica: meses por defecto y tope; fotos por artículo. */
+export const REVIEW_INTERVAL_DEFAULT = 6
+export const REVIEW_INTERVAL_MAX = 60
+export const MAX_ITEM_PHOTOS = 10
+export const ITEM_PHOTO_MAX_BYTES = 15 * 1024 * 1024
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Tono de la etiqueta de cada estado. */
+export const CONDITION_TONES: Record<AssetCondition, 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = {
+  NEW: 'info',
+  GOOD: 'success',
+  FAIR: 'neutral',
+  NEEDS_REPAIR: 'warning',
+  IN_REPAIR: 'warning',
+  OUT_OF_SERVICE: 'danger',
+}
 
 export const CATEGORY_LABELS: Record<InventoryCategory, string> = {
   FEED: 'Alimentos',
-  MEDICINE: 'Medicamentos',
+  MEDICINE: 'Medicamentos veterinarios',
+  VET_SUPPLY: 'Insumos veterinarios',
   TOOL: 'Herramientas',
   EQUIPMENT: 'Equipos',
 }
 export const CATEGORIES = Object.keys(CATEGORY_LABELS) as InventoryCategory[]
+
+/** Rubros de sanidad. */
+export const HEALTH_CATEGORIES: ReadonlySet<InventoryCategory> = new Set(['MEDICINE', 'VET_SUPPLY'])
+
+export const SUPPLY_TYPE_LABELS: Record<VetSupplyType, string> = {
+  EQUIPMENT: 'Equipo veterinario',
+  INSTRUMENT: 'Instrumental',
+  ACCESSORY: 'Accesorio',
+  CONSUMABLE: 'Consumible',
+}
+export const SUPPLY_TYPES = Object.keys(SUPPLY_TYPE_LABELS) as VetSupplyType[]
+
+/** Ejemplos de cada tipo de insumo, para ayudar a elegir. */
+export const SUPPLY_TYPE_HINTS: Record<VetSupplyType, string> = {
+  EQUIPMENT: 'Termómetro, pistola dosificadora, ecógrafo, esquiladora.',
+  INSTRUMENT: 'Mango de bisturí, pinzas, tijeras, descornador.',
+  ACCESSORY: 'Aplicador de aretes, bozal, botiquín, lazo.',
+  CONSUMABLE: 'Hojas de bisturí, jeringas, agujas, guantes, gasa, algodón. Se consumen y pueden vencer.',
+}
 
 /** Unidad abreviada, para cantidades: "12,5 kg". */
 export const UNIT_SHORT: Record<InventoryUnit, string> = {
@@ -133,13 +193,51 @@ export const BATCH_STATUS_LABELS: Record<InventoryBatchStatus, string> = {
 /** Rubros que se consumen; herramientas y equipos solo se dan de baja. */
 export const CONSUMABLE: ReadonlySet<InventoryCategory> = new Set(['FEED', 'MEDICINE'])
 
+/** Si el artículo se consume y puede vencer: alimentos, medicamentos y consumibles veterinarios. */
+export const isConsumable = (item: { category: InventoryCategory; supplyType?: VetSupplyType | null }) =>
+  CONSUMABLE.has(item.category) || (item.category === 'VET_SUPPLY' && item.supplyType === 'CONSUMABLE')
+
+/**
+ * Herramientas, equipos e insumos veterinarios no consumibles: llevan uso,
+ * estado, responsable y n.º de serie.
+ */
+export const isDurable = (item: { category: InventoryCategory; supplyType?: VetSupplyType | null }) =>
+  !isConsumable(item)
+
+/** Datos de un medicamento: su producto del catálogo veterinario. */
+export interface InventoryMedicine {
+  id: string
+  name: string
+  category: ProductCategory
+  dosageForm: DosageForm | null
+  activeIngredient: string | null
+  concentration: string | null
+  manufacturer: string | null
+  presentation: string | null
+  doseUnit: DoseUnit | null
+  defaultRoute: AdministrationRoute | null
+  dosageInstructions: string | null
+  forSheep: boolean
+  forGoats: boolean
+  meatWithdrawalDays: number
+  milkWithdrawalDays: number | null
+  requiresPrescription: boolean
+  requiresRefrigeration: boolean
+  isActive: boolean
+}
+
 export interface InventoryItem {
   id: string
   category: InventoryCategory
+  /** Solo insumos veterinarios. */
+  supplyType: VetSupplyType | null
   name: string
   unit: InventoryUnit
   description: string | null
-  veterinaryProduct: EntityRef | null
+  /** Para qué se utiliza (herramientas y equipos). */
+  purpose: string | null
+  /** Solo medicamentos (null en los creados antes de enlazarlos al catálogo). */
+  veterinaryProduct: InventoryMedicine | null
   minStock: number | null
   isActive: boolean
   stock: number
@@ -154,6 +252,19 @@ export interface InventoryItem {
   /** Compras registradas: con alguna, no cambian rubro ni unidad y no se elimina. */
   batches: number
   lowStock: boolean
+  /** Herramientas y equipos: unidades con saldo en cada estado. */
+  conditions: Partial<Record<AssetCondition, number>> | null
+  /** Responsables de las unidades con saldo. */
+  responsibles: string[]
+  /** Cada cuántos meses se revisa (herramientas y equipos); null: sin revisión periódica. */
+  reviewIntervalMonths: number | null
+  /** Revisión más próxima (o más atrasada) de sus ingresos con saldo. */
+  nextReview: string | null
+  /** Ingresos con la revisión vencida. */
+  overdueReviews: number
+  /** Miniatura de la foto principal (URL temporal). */
+  primaryPhoto: { id: string; thumbnailUrl: string; urlsExpireAt: string } | null
+  photos: number
   createdAt: string
   updatedAt: string
 }
@@ -185,6 +296,13 @@ export interface InventoryBatch {
   supplier: string | null
   documentNumber: string | null
   notes: string | null
+  /** Herramientas y equipos: estado y quién la tiene a cargo. */
+  condition: AssetCondition | null
+  responsible: string | null
+  /** Revisión: la última, la próxima y cómo está (solo herramientas y equipos con saldo). */
+  lastReviewOn: string | null
+  nextReviewOn: string | null
+  reviewStatus: ReviewStatus | null
   movements: number
   status: InventoryBatchStatus
   createdAt: string
@@ -193,6 +311,54 @@ export interface InventoryBatch {
 
 export interface InventoryItemDetail extends InventoryItem {
   batchList: InventoryBatch[]
+  photoList: InventoryPhoto[]
+  reviewList: InventoryReview[]
+}
+
+/** Foto de un artículo; las URL son temporales (`urlsExpireAt`). */
+export interface InventoryPhoto {
+  id: string
+  itemId: string
+  /** Revisión en que se tomó, si la hay. */
+  reviewId: string | null
+  reviewedOn: string | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  width: number
+  height: number
+  description: string | null
+  isPrimary: boolean
+  uploadedAt: string
+  uploadedBy: EntityRef | null
+  url: string
+  downloadUrl: string
+  thumbnailUrl: string
+  urlsExpireAt: string
+}
+
+/** Revisión del estado de un ingreso de herramientas o equipos. */
+export interface InventoryReview {
+  id: string
+  itemId: string
+  batchId: string
+  batchNumber: string | null
+  reviewedOn: string
+  condition: AssetCondition
+  responsible: string | null
+  notes: string | null
+  photoId: string | null
+  photo: { id: string; url: string; thumbnailUrl: string; urlsExpireAt: string } | null
+  createdAt: string
+  createdBy: EntityRef | null
+}
+
+export interface InventoryReviewInput {
+  reviewedOn: string
+  condition: AssetCondition
+  responsible?: string | null
+  notes?: string | null
+  photoId?: string
 }
 
 export interface InventoryMovement {
@@ -238,6 +404,11 @@ export interface UploadedInventoryProof extends InventoryProof {
 
 export interface InventoryItemFilters extends PaginationParams {
   category?: InventoryCategory
+  supplyType?: VetSupplyType
+  /** Medicamentos de esa categoría (desparasitantes, vitaminas...). */
+  productCategory?: ProductCategory
+  /** Herramientas y equipos con unidades en ese estado. */
+  condition?: AssetCondition
   search?: string
   status?: InventoryStatusFilter
   alert?: InventoryAlert
@@ -251,12 +422,22 @@ export interface InventoryMovementFilters extends PaginationParams {
   to?: string
 }
 
+/** Datos del medicamento: se guardan en su producto del catálogo veterinario. */
+export type InventoryMedicineInput = Omit<ProductRequest, 'name' | 'isActive'>
+
 export interface InventoryItemInput {
   category: InventoryCategory
+  supplyType: VetSupplyType | null
   name: string
   unit: InventoryUnit
   description: string | null
-  veterinaryProductId: string | null
+  /** Solo herramientas y equipos. */
+  purpose?: string | null
+  /** Herramientas y equipos: cada cuántos meses se revisan; null, sin revisión periódica. */
+  reviewIntervalMonths?: number | null
+  /** Medicamento: producto existente del catálogo; sin él, `medicine` crea uno. */
+  veterinaryProductId?: string | null
+  medicine?: InventoryMedicineInput
   minStock: number | null
   isActive?: boolean
 }
@@ -278,6 +459,15 @@ export interface InventoryBatchInput {
   supplier: string | null
   documentNumber: string | null
   notes: string | null
+  /** Herramientas y equipos: estado (obligatorio) y responsable. */
+  condition?: AssetCondition | null
+  responsible?: string | null
+}
+
+/** Cambio de estado o responsable de un ingreso de herramientas o equipos. */
+export interface InventoryCustodyInput {
+  condition: AssetCondition
+  responsible: string | null
 }
 
 export interface InventoryMovementInput {
@@ -326,6 +516,9 @@ export interface InventorySummary {
   }[]
   expiring: InventoryExpiringBatch[]
   expired: InventoryExpiringBatch[]
+  reviewSoonDays: number
+  /** Herramientas y equipos con la revisión vencida (`overdue` > 0) o próxima. */
+  reviewDue: { itemId: string; name: string; category: InventoryCategory; nextReview: string; overdue: number }[]
 }
 
 export interface InventoryCostTotals {

@@ -7,11 +7,11 @@ import { Alert, Button, Dialog, SelectField, TextAreaField, TextField, useToast 
 import { useCreateMovement } from '../hooks/useInventory'
 import { formatQuantity, parseQuantity, useInventoryAccess } from '../lib/inventory'
 import {
-  CONSUMABLE,
   MOVEMENT_LABELS,
   UNIT_SHORT,
   type InventoryBatch,
   type InventoryItemDetail,
+  isConsumable,
   type InventoryMovementType,
 } from '../types/inventory.types'
 
@@ -61,7 +61,7 @@ function MovementForm({ mode, item, onDone }: { mode: MovementMode; item: Invent
   const types: InventoryMovementType[] =
     mode === 'consumption'
       ? ['CONSUMPTION']
-      : CONSUMABLE.has(item.category)
+      : isConsumable(item)
         ? ['ADJUSTMENT_OUT', 'LOSS', 'EXPIRED', 'ADJUSTMENT_IN']
         : ['LOSS', 'ADJUSTMENT_OUT', 'ADJUSTMENT_IN']
   const [type, setType] = useState<InventoryMovementType>(types[0])

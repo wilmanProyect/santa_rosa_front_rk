@@ -1,5 +1,12 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
+import {
+  DOSAGE_FORM_LABELS,
+  DOSE_UNIT_LABELS,
+  PRODUCT_CATEGORY_LABELS,
+  ROUTE_LABELS,
+} from '@/features/health'
 import { formatMoney, formatRate } from '@/features/sales'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate, formatDateTime } from '@/shared/lib/format'
@@ -19,30 +26,53 @@ import {
 } from '@/shared/ui'
 import { inventoryApi } from '../api/inventory.api'
 import { BatchFormDialog } from '../components/BatchFormDialog'
+import { CustodyFormDialog } from '../components/CustodyFormDialog'
+import { ItemPhotos } from '../components/ItemPhotos'
+import { ReviewFormDialog } from '../components/ReviewFormDialog'
 import { ItemBadges } from '../components/ItemBadges'
 import { ItemFormDialog } from '../components/ItemFormDialog'
 import { MovementFormDialog, type MovementMode } from '../components/MovementFormDialog'
 import { MovementsTable } from '../components/MovementsTable'
 import {
+  inventoryKeys,
   useDeleteBatch,
+  useDeleteReview,
   useDeleteItem,
   useInventoryItem,
   useInventoryMovements,
   useSaveItem,
 } from '../hooks/useInventory'
-import { formatPurchase, formatQuantity, formatUnitCost, useInventoryAccess } from '../lib/inventory'
+import { conditionSummary, formatPurchase, formatQuantity, formatUnitCost, useInventoryAccess } from '../lib/inventory'
 import { INVENTORY_ROUTES } from '../routes'
 import {
   BATCH_STATUS_LABELS,
   CATEGORY_LABELS,
-  CONSUMABLE,
+  CONDITION_LABELS,
+  CONDITION_TONES,
+  SUPPLY_TYPE_HINTS,
+  SUPPLY_TYPE_LABELS,
   UNIT_LABELS,
   UNIT_SINGULAR,
   type InventoryBatch,
   type InventoryBatchStatus,
+  type InventoryReview,
+  type ReviewStatus,
   type InventoryItemDetail,
+  isConsumable,
+  isDurable,
 } from '../types/inventory.types'
 import './inventory.css'
+
+const REVIEW_TEXT: Record<ReviewStatus, string> = {
+  OK: 'Revisar el',
+  DUE_SOON: 'Revisar pronto:',
+  OVERDUE: 'Revisión vencida el',
+}
+const REVIEW_CLASS: Record<ReviewStatus, string> = {
+  OK: 'muted',
+  DUE_SOON: 'text-warning',
+  OVERDUE: 'text-danger',
+}
 
 const STATUS_TONES: Record<InventoryBatchStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
   OK: 'success',
@@ -71,6 +101,9 @@ type DialogState =
   | { kind: 'delete' }
   | { kind: 'batch'; batch: InventoryBatch | null }
   | { kind: 'deleteBatch'; batch: InventoryBatch }
+  | { kind: 'custody'; batch: InventoryBatch }
+  | { kind: 'review'; batch: InventoryBatch }
+  | { kind: 'deleteReview'; review: InventoryReview }
   | { kind: 'movement'; mode: MovementMode }
 
 function ItemView({ item }: { item: InventoryItemDetail }) {
@@ -78,15 +111,24 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
   const toast = useToast()
   const access = useInventoryAccess()
   const save = useSaveItem()
+  const queryClient = useQueryClient()
+  const removeReview = useDeleteReview()
   const removeItem = useDeleteItem()
   const removeBatch = useDeleteBatch()
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [page, setPage] = useState(1)
   const history = useInventoryMovements({ itemId: item.id, page, limit: 20 })
-  const consumable = CONSUMABLE.has(item.category)
+  const consumable = isConsumable(item)
+  /** Herramientas y equipos: cada ingreso lleva estado y responsable. */
+  const durable = isDurable(item)
   const hasStock = item.stock > 0
+  const custody = durable && access.adjust
   const batchActions = access.purchase
-  const cols = 4 + (access.seeCosts ? 2 : 0) + (batchActions ? 1 : 0)
+  // En herramientas y equipos el n.º de serie va bajo la fecha: deja lugar al estado.
+  const cols = (durable ? 3 : 4) + (access.seeCosts ? 2 : 0) + (batchActions ? 1 : 0)
+  const states = durable ? conditionSummary(item) : null
+  /** Herramientas y equipos: sin foto no se registran ingresos. */
+  const needsPhoto = durable && item.photos === 0
 
   function toggleActive() {
     save.mutate(
@@ -107,6 +149,10 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
             {item.name}
             <span className="row" style={{ marginTop: 8, gap: 6 }}>
               <Badge tone="info">{CATEGORY_LABELS[item.category]}</Badge>
+              {item.supplyType && <Badge tone="info">{SUPPLY_TYPE_LABELS[item.supplyType]}</Badge>}
+              {item.veterinaryProduct && (
+                <Badge tone="info">{PRODUCT_CATEGORY_LABELS[item.veterinaryProduct.category]}</Badge>
+              )}
               <ItemBadges item={item} />
             </span>
           </span>
@@ -114,8 +160,13 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
         actions={
           <>
             {access.purchase && item.isActive && (
-              <Button icon="plus" onClick={() => setDialog({ kind: 'batch', batch: null })}>
-                Registrar compra
+              <Button
+                icon="plus"
+                disabled={needsPhoto}
+                title={needsPhoto ? 'Primero suba una foto de la herramienta o equipo' : undefined}
+                onClick={() => setDialog({ kind: 'batch', batch: null })}
+              >
+                {durable ? 'Registrar ingreso' : 'Registrar compra'}
               </Button>
             )}
             {access.move && consumable && hasStock && (
@@ -160,6 +211,18 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
             Artículo desactivado: no admite compras nuevas, pero se puede usar o dar de baja lo que queda.
           </Alert>
         )}
+        {needsPhoto && (
+          <Alert tone="warning">
+            Falta la foto de la herramienta o equipo: es obligatoria para registrar ingresos.
+            {access.photos && ' Súbala en «Fotos», más abajo.'}
+          </Alert>
+        )}
+        {item.overdueReviews > 0 && (
+          <Alert tone="error">
+            {item.overdueReviews === 1 ? 'Un ingreso tiene' : `${item.overdueReviews} ingresos tienen`} la revisión vencida
+            (desde el {formatDate(item.nextReview!)}).{access.adjust && ' Regístrela con «Revisar» en la tabla de ingresos.'}
+          </Alert>
+        )}
         {item.expiredBatches > 0 && (
           <Alert tone="error">
             Hay {formatQuantity(item.expiredQuantity, item.unit)} vencidos que no se usan en consumos.
@@ -186,20 +249,73 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
               )}
               <DataItem label="Unidad" value={UNIT_LABELS[item.unit]} />
               {item.nextExpiry && <DataItem label="Próximo vencimiento" value={formatDate(item.nextExpiry)} />}
-              {item.lastPurchase && <DataItem label="Última compra" value={formatDate(item.lastPurchase)} />}
-              {item.veterinaryProduct && <DataItem label="Producto veterinario" value={item.veterinaryProduct.name} />}
-              <DataItem label="Descripción" value={item.description} />
+              {item.lastPurchase && (
+                <DataItem label={durable ? 'Último ingreso' : 'Última compra'} value={formatDate(item.lastPurchase)} />
+              )}
+              {item.supplyType && (
+                <DataItem
+                  label="Tipo de insumo"
+                  value={
+                    <>
+                      {SUPPLY_TYPE_LABELS[item.supplyType]}
+                      <div className="muted small">{SUPPLY_TYPE_HINTS[item.supplyType]}</div>
+                    </>
+                  }
+                />
+              )}
+              <DataItem
+                label={item.category === 'MEDICINE' ? 'Observaciones' : durable ? 'Marca y modelo' : 'Descripción'}
+                value={item.description}
+              />
+              {durable && <DataItem label="Uso / para qué se utiliza" value={item.purpose} />}
+              {durable && <DataItem label="Unidades por estado" value={states ?? (hasStock ? null : 'Sin unidades')} />}
+              {durable && (
+                <DataItem label="Responsables" value={item.responsibles.length ? item.responsibles.join(', ') : null} />
+              )}
+              {durable && (
+                <DataItem
+                  label="Revisión del estado"
+                  value={
+                    item.reviewIntervalMonths === null ? (
+                      'Sin revisión periódica'
+                    ) : (
+                      <>
+                        Cada {item.reviewIntervalMonths} {item.reviewIntervalMonths === 1 ? 'mes' : 'meses'}
+                        {item.nextReview && <div className="muted small">Próxima: {formatDate(item.nextReview)}</div>}
+                      </>
+                    )
+                  }
+                />
+              )}
               <DataItem label="Última modificación" value={formatDateTime(item.updatedAt)} />
             </dl>
           </div>
         </section>
 
+        {item.category === 'MEDICINE' && !item.veterinaryProduct && (
+          <Alert tone="info">
+            Faltan los datos del medicamento (categoría, tipo, principio activo, retiro).
+            {access.manage && ' Complételos con «Editar».'}
+          </Alert>
+        )}
+        {item.veterinaryProduct && <MedicineCard medicine={item.veterinaryProduct} />}
+
+        <ItemPhotos
+          item={item}
+          canEdit={access.photos}
+          onExpired={() => void queryClient.invalidateQueries({ queryKey: inventoryKeys.item(item.id) })}
+        />
+
         <section className="card">
           <header className="card__header">
             <div>
-              <h2>Compras ({item.batchList.length})</h2>
+              <h2>
+                {durable ? 'Ingresos' : 'Compras'} ({item.batchList.length})
+              </h2>
               <p>
-                Cada compra es un lote con su costo: lo que sale de ella vale lo que costó.
+                {durable
+                  ? 'Cada ingreso con su fecha, costo, n.º de serie, estado y responsable. Lo que se rompe o se pierde se da de baja.'
+                  : 'Cada compra es un lote con su costo: lo que sale de ella vale lo que costó.'}
                 {consumable && ' Los consumos usan primero lo que vence antes.'}
               </p>
             </div>
@@ -208,8 +324,8 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Compra</th>
-                  <th>{consumable ? 'Lote y vencimiento' : 'N.º de serie'}</th>
+                  <th>{durable ? 'Ingreso y n.º de serie' : 'Compra'}</th>
+                  {!durable && <th>Lote y vencimiento</th>}
                   <th className="num">Saldo / comprado</th>
                   {access.seeCosts && <th className="num">Costo</th>}
                   {access.seeCosts && <th className="num">Valor</th>}
@@ -223,7 +339,9 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                     <td colSpan={cols} className="table__empty">
                       <div className="empty">
                         <Icon name="cart" size={28} />
-                        Todavía no hay compras.{access.purchase && ' Registre la primera con «Registrar compra».'}
+                        {durable
+                          ? `Todavía no hay ingresos.${access.purchase ? ' Registre el primero con «Registrar ingreso».' : ''}`
+                          : `Todavía no hay compras.${access.purchase ? ' Registre la primera con «Registrar compra».' : ''}`}
                       </div>
                     </td>
                   </tr>
@@ -232,6 +350,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                   <tr key={b.id}>
                     <td className="nowrap">
                       {formatDate(b.receivedOn)}
+                      {durable && b.batchNumber && <div className="small">Serie {b.batchNumber}</div>}
                       {(b.supplier || b.documentNumber) && (
                         <div className="muted small">
                           {[b.supplier, b.documentNumber && `Fact. ${b.documentNumber}`].filter(Boolean).join(' · ')}
@@ -239,10 +358,12 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                       )}
                       {b.proof && <ProofButton batchId={b.id} fileName={b.proof.fileName} />}
                     </td>
-                    <td>
-                      {b.batchNumber ?? <span className="muted">—</span>}
-                      {b.expiresOn && <div className="muted small">Vence {formatDate(b.expiresOn)}</div>}
-                    </td>
+                    {!durable && (
+                      <td>
+                        {b.batchNumber ?? <span className="muted">—</span>}
+                        {b.expiresOn && <div className="muted small">Vence {formatDate(b.expiresOn)}</div>}
+                      </td>
+                    )}
                     <td className="num nowrap">
                       <strong>{formatQuantity(b.remaining, item.unit)}</strong>
                       <div className="muted small">de {formatQuantity(b.quantity, item.unit)}</div>
@@ -267,21 +388,61 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                     )}
                     {access.seeCosts && <td className="num nowrap">{b.value !== undefined && formatBs(b.value)}</td>}
                     <td>
-                      <Badge tone={STATUS_TONES[b.status]}>{BATCH_STATUS_LABELS[b.status]}</Badge>
+                      {durable && b.condition && b.remaining > 0 ? (
+                        <>
+                          <Badge tone={CONDITION_TONES[b.condition]}>{CONDITION_LABELS[b.condition]}</Badge>
+                          <div className="muted small">{b.responsible ?? 'Sin responsable'}</div>
+                          {b.nextReviewOn && b.reviewStatus && (
+                            <div className={`small ${REVIEW_CLASS[b.reviewStatus]}`}>
+                              {REVIEW_TEXT[b.reviewStatus]} {formatDate(b.nextReviewOn)}
+                            </div>
+                          )}
+                          {custody && (
+                            <span className="row" style={{ gap: 0 }}>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon="check"
+                                title="Registrar revisión"
+                                aria-label={`Revisar el ingreso del ${formatDate(b.receivedOn)}`}
+                                onClick={() => setDialog({ kind: 'review', batch: b })}
+                              >
+                                Revisar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon="user"
+                                title="Estado y responsable"
+                                aria-label={`Cambiar estado y responsable del ingreso del ${formatDate(b.receivedOn)}`}
+                                onClick={() => setDialog({ kind: 'custody', batch: b })}
+                              >
+                                Cambiar
+                              </Button>
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <Badge tone={STATUS_TONES[b.status]}>
+                          {durable && b.status === 'EMPTY' ? 'Dado de baja' : BATCH_STATUS_LABELS[b.status]}
+                        </Badge>
+                      )}
                     </td>
                     {batchActions && (
                       <td className="table__actions">
                         <span className="row">
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            aria-label={`Corregir la compra del ${formatDate(b.receivedOn)}`}
-                            title="Corregir"
-                            onClick={() => setDialog({ kind: 'batch', batch: b })}
-                          >
-                            <Icon name="edit" />
-                          </button>
-                          {b.movements === 0 && (
+                          {access.purchase && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              aria-label={`Corregir la compra del ${formatDate(b.receivedOn)}`}
+                              title="Corregir"
+                              onClick={() => setDialog({ kind: 'batch', batch: b })}
+                            >
+                              <Icon name="edit" />
+                            </button>
+                          )}
+                          {access.purchase && b.movements === 0 && (
                             <button
                               type="button"
                               className="icon-btn icon-btn--danger"
@@ -304,6 +465,92 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
             </table>
           </div>
         </section>
+
+        {durable && (
+          <section className="card">
+            <header className="card__header">
+              <div>
+                <h2>Revisiones ({item.reviewList.length})</h2>
+                <p>
+                  {item.reviewIntervalMonths
+                    ? `Cada ingreso se revisa cada ${item.reviewIntervalMonths} ${item.reviewIntervalMonths === 1 ? 'mes' : 'meses'}: la revisión actualiza su estado.`
+                    : 'Sin revisión periódica; igual se pueden registrar revisiones.'}
+                </p>
+              </div>
+            </header>
+            <div className="table-wrap table-wrap--flush">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Ingreso</th>
+                    <th>Estado</th>
+                    <th>Observaciones</th>
+                    <th>Foto</th>
+                    {access.adjust && <th className="table__actions" aria-label="Acciones" />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.reviewList.length === 0 && (
+                    <tr>
+                      <td colSpan={access.adjust ? 6 : 5} className="table__empty">
+                        <div className="empty">
+                          <Icon name="check" size={28} />
+                          Todavía no hay revisiones.{access.adjust && ' Regístrelas con «Revisar» en la tabla de ingresos.'}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {item.reviewList.map((r) => (
+                    <tr key={r.id}>
+                      <td className="nowrap">
+                        {formatDate(r.reviewedOn)}
+                        {r.createdBy && <div className="muted small">{r.createdBy.name}</div>}
+                      </td>
+                      <td className="nowrap">{r.batchNumber ? `Serie ${r.batchNumber}` : <span className="muted">—</span>}</td>
+                      <td>
+                        <Badge tone={CONDITION_TONES[r.condition]}>{CONDITION_LABELS[r.condition]}</Badge>
+                        <div className="muted small">{r.responsible ?? 'Sin responsable'}</div>
+                      </td>
+                      <td>{r.notes ?? <span className="muted">—</span>}</td>
+                      <td>
+                        {r.photo ? (
+                          <a href={r.photo.url} target="_blank" rel="noreferrer" title="Ver foto">
+                            <img
+                              src={r.photo.thumbnailUrl}
+                              alt={`Foto de la revisión del ${formatDate(r.reviewedOn)}`}
+                              width={56}
+                              height={42}
+                              style={{ objectFit: 'cover', borderRadius: 6, display: 'block' }}
+                            />
+                          </a>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      {access.adjust && (
+                        <td className="table__actions">
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn--danger"
+                            aria-label={`Anular la revisión del ${formatDate(r.reviewedOn)}`}
+                            title="Anular"
+                            onClick={() => {
+                              removeReview.reset()
+                              setDialog({ kind: 'deleteReview', review: r })
+                            }}
+                          >
+                            <Icon name="trash" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         <section className="card">
           <header className="card__header">
@@ -336,6 +583,37 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
       <ItemFormDialog open={dialog?.kind === 'edit'} item={item} onClose={() => setDialog(null)} />
       {dialog?.kind === 'batch' && (
         <BatchFormDialog open item={item} batch={dialog.batch} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'review' && (
+        <ReviewFormDialog open item={item} batch={dialog.batch} onClose={() => setDialog(null)} />
+      )}
+      <ConfirmDialog
+        open={dialog?.kind === 'deleteReview'}
+        title="Anular revisión"
+        message={
+          dialog?.kind === 'deleteReview' && (
+            <>
+              Se anulará la revisión del <strong>{formatDate(dialog.review.reviewedOn)}</strong>. Úselo solo si se
+              registró por error: el estado actual del ingreso no cambia (corríjalo con «Cambiar» si hace falta).
+            </>
+          )
+        }
+        confirmLabel="Anular"
+        loading={removeReview.isPending}
+        error={removeReview.isError ? getErrorMessage(removeReview.error) : null}
+        onClose={() => setDialog(null)}
+        onConfirm={() =>
+          dialog?.kind === 'deleteReview' &&
+          removeReview.mutate(dialog.review.id, {
+            onSuccess: () => {
+              toast.show('Revisión anulada')
+              setDialog(null)
+            },
+          })
+        }
+      />
+      {dialog?.kind === 'custody' && (
+        <CustodyFormDialog open item={item} batch={dialog.batch} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'movement' && (
         <MovementFormDialog open mode={dialog.mode} item={item} onClose={() => setDialog(null)} />
@@ -411,5 +689,40 @@ function ProofButton({ batchId, fileName }: { batchId: string; fileName: string 
     <Button size="sm" variant="ghost" icon="file" loading={busy} onClick={() => void open()} title={fileName}>
       Comprobante
     </Button>
+  )
+}
+
+/** Datos del medicamento: su producto del catálogo veterinario. */
+function MedicineCard({ medicine: m }: { medicine: NonNullable<InventoryItemDetail['veterinaryProduct']> }) {
+  const species = [m.forSheep && 'Ovinos', m.forGoats && 'Caprinos'].filter(Boolean).join(' y ')
+  const days = (n: number) => (n === 0 ? 'Sin retiro' : `${n} ${n === 1 ? 'día' : 'días'}`)
+  return (
+    <section className="card">
+      <header className="card__header">
+        <div>
+          <h2>Medicamento</h2>
+          <p className="muted small">Datos del catálogo de Sanidad: se usan también al registrar aplicaciones.</p>
+        </div>
+      </header>
+      <div className="card__body">
+        <dl className="data-list">
+          <DataItem label="Categoría" value={PRODUCT_CATEGORY_LABELS[m.category]} />
+          <DataItem label="Tipo de medicamento" value={m.dosageForm && DOSAGE_FORM_LABELS[m.dosageForm]} />
+          <DataItem label="Principio activo" value={m.activeIngredient} />
+          <DataItem label="Concentración" value={m.concentration} />
+          <DataItem label="Laboratorio" value={m.manufacturer} />
+          <DataItem label="Presentación" value={m.presentation} />
+          <DataItem label="Vía habitual" value={m.defaultRoute && ROUTE_LABELS[m.defaultRoute]} />
+          <DataItem label="Unidad de dosis" value={m.doseUnit && DOSE_UNIT_LABELS[m.doseUnit]} />
+          <DataItem label="Dosis" value={m.dosageInstructions} />
+          <DataItem label="Especies" value={species} />
+          <DataItem label="Retiro de carne" value={days(m.meatWithdrawalDays)} />
+          <DataItem label="Retiro de leche" value={m.milkWithdrawalDays === null ? null : days(m.milkWithdrawalDays)} />
+          <DataItem label="Receta veterinaria" value={m.requiresPrescription ? 'Requiere' : 'No requiere'} />
+          <DataItem label="Refrigeración" value={m.requiresRefrigeration ? 'Requiere' : 'No requiere'} />
+          {!m.isActive && <DataItem label="Catálogo" value="Producto desactivado en Sanidad" />}
+        </dl>
+      </div>
+    </section>
   )
 }

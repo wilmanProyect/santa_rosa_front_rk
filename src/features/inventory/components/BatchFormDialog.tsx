@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatBytes, formatDate, nullable, todayIso } from '@/shared/lib/format'
 import { Alert, Button, Dialog, SelectField, TextAreaField, TextField, useToast } from '@/shared/ui'
 import { inventoryApi } from '../api/inventory.api'
-import { useSaveBatch } from '../hooks/useInventory'
+import { useResponsibles, useSaveBatch } from '../hooks/useInventory'
 import {
   formatPurchase,
   formatQuantity,
@@ -14,7 +14,8 @@ import {
   toStockQuantity,
 } from '../lib/inventory'
 import {
-  CONSUMABLE,
+  CONDITION_LABELS,
+  CONDITIONS,
   KG_PURCHASE_UNITS,
   PACKAGES,
   PROOF_MAX_BYTES,
@@ -23,9 +24,12 @@ import {
   PURCHASE_UNIT_NAMES,
   UNIT_SHORT,
   UNIT_SINGULAR,
+  type AssetCondition,
   type InventoryBatch,
   type InventoryCurrency,
   type InventoryItem,
+  isConsumable,
+  isDurable,
   type InventoryProof,
   type PurchaseUnit,
 } from '../types/inventory.types'
@@ -44,7 +48,9 @@ export function BatchFormDialog({ open, item, batch, onClose }: BatchFormDialogP
     <Dialog
       open={open}
       onClose={onClose}
-      title={batch ? 'Corregir compra' : 'Registrar compra'}
+      title={
+        isDurable(item) ? (batch ? 'Corregir ingreso' : 'Registrar ingreso') : batch ? 'Corregir compra' : 'Registrar compra'
+      }
       description={
         <>
           <strong>{item.name}</strong> · stock actual {formatQuantity(item.stock, item.unit)}
@@ -63,7 +69,9 @@ const decimalText = (value: number | null | undefined) => (value == null ? '' : 
 function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: InventoryBatch | null; onDone(): void }) {
   const toast = useToast()
   const save = useSaveBatch()
-  const hasExpiry = CONSUMABLE.has(item.category)
+  const hasExpiry = isConsumable(item)
+  /** Herramientas y equipos: cada ingreso lleva estado y responsable. */
+  const durable = isDurable(item)
   const expiryRequired = item.category === 'MEDICINE'
   /** Un artículo en kg (todos los alimentos) se compra en otras medidas y se convierte a kg. */
   const convertible = item.unit === 'KG'
@@ -78,6 +86,9 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
   const [supplier, setSupplier] = useState(batch?.supplier ?? '')
   const [documentNumber, setDocumentNumber] = useState(batch?.documentNumber ?? '')
   const [notes, setNotes] = useState(batch?.notes ?? '')
+  const [condition, setCondition] = useState<AssetCondition>(batch?.condition ?? 'NEW')
+  const [responsible, setResponsible] = useState(batch?.responsible ?? '')
+  const responsibles = useResponsibles(durable)
   /** Comprobante: el que ya tenía la compra, uno recién subido (con id) o ninguno. */
   const [proof, setProof] = useState<(InventoryProof & { id?: string }) | null>(batch?.proof ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -102,7 +113,7 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
   const converted = purchaseUnit !== item.unit && typeof stock === 'number'
 
   function validate(): string | null {
-    if (!receivedOn) return 'Indique la fecha de compra'
+    if (!receivedOn) return durable ? 'Indique la fecha de ingreso' : 'Indique la fecha de compra'
     if (receivedOn > todayIso()) return 'La fecha de compra no puede ser futura'
     if (typeof qty === 'string') return `Cantidad: ${qty}`
     if (typeof perUnit === 'string') return `Kg por ${PURCHASE_UNIT_NAMES[purchaseUnit][0]}: ${perUnit}`
@@ -140,12 +151,14 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
           supplier: nullable(supplier),
           documentNumber: nullable(documentNumber),
           notes: nullable(notes),
+          ...(durable && { condition, responsible: nullable(responsible) }),
           ...(proofId !== undefined && { proofId }),
         },
       },
       {
         onSuccess: () => {
-          toast.show(batch ? 'Compra corregida' : 'Compra registrada')
+          const noun = durable ? 'Ingreso' : 'Compra'
+          toast.show(batch ? `${noun} corregido` : `${noun} registrado`)
           onDone()
         },
       },
@@ -164,13 +177,28 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
         )}
         <div className="grid-2">
           <TextField
-            label="Fecha de compra"
+            label={durable ? 'Fecha de ingreso' : 'Fecha de compra'}
             type="date"
             required
             max={todayIso()}
+            hint={durable ? 'Cuándo entró a la cabaña (compra, donación o la que ya se tenía).' : undefined}
             value={receivedOn}
             onChange={(e) => setReceivedOn(e.target.value)}
           />
+          {durable && (
+            <SelectField
+              label="Estado"
+              required
+              value={condition}
+              onChange={(e) => setCondition(e.target.value as AssetCondition)}
+            >
+              {CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {CONDITION_LABELS[c]}
+                </option>
+              ))}
+            </SelectField>
+          )}
         </div>
         <div className="grid-2">
           <TextField
@@ -210,13 +238,15 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
         )}
         <div className="grid-2">
           <TextField
-            label="Monto total pagado"
+            label={durable ? 'Costo total' : 'Monto total pagado'}
             required
             inputMode="decimal"
             value={totalPrice}
             hint={
               typeof qty === 'number' && typeof stock === 'number'
-                ? `Por ${formatPurchase(qty, purchaseUnit, byPackage ? (perUnit as number) : null)}.`
+                ? `Por ${formatPurchase(qty, purchaseUnit, byPackage ? (perUnit as number) : null)}.${
+                    durable ? ' Si no se compró, su valor estimado (o 0).' : ''
+                  }`
                 : undefined
             }
             onChange={(e) => setTotalPrice(e.target.value)}
@@ -244,11 +274,27 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
         <ProofField value={proof} onChange={setProof} />
         <div className="grid-2">
           <TextField
-            label={item.category === 'EQUIPMENT' || item.category === 'TOOL' ? 'N.º de serie' : 'N.º de lote'}
+            label={hasExpiry ? 'N.º de lote' : 'N.º de serie'}
             maxLength={60}
+            hint={durable ? 'Si cada unidad tiene su número, regístrelas por separado (cantidad 1).' : undefined}
             value={batchNumber}
             onChange={(e) => setBatchNumber(e.target.value)}
           />
+          {durable && (
+            <>
+              <TextField
+                label="Responsable"
+                maxLength={120}
+                list="inv-responsibles"
+                placeholder="Quién la tiene a cargo"
+                value={responsible}
+                onChange={(e) => setResponsible(e.target.value)}
+              />
+              <datalist id="inv-responsibles">
+                {responsibles.data?.map((r) => <option key={r} value={r} />)}
+              </datalist>
+            </>
+          )}
           {hasExpiry && (
             <TextField
               label="Vencimiento"
@@ -277,7 +323,7 @@ function BatchForm({ item, batch, onDone }: { item: InventoryItem; batch: Invent
           Cancelar
         </Button>
         <Button type="submit" loading={save.isPending} disabled={missingRate}>
-          {batch ? 'Guardar cambios' : 'Registrar compra'}
+          {batch ? 'Guardar cambios' : durable ? 'Registrar ingreso' : 'Registrar compra'}
         </Button>
       </footer>
     </form>
