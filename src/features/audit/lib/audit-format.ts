@@ -224,6 +224,9 @@ const FIELD_LABELS: Record<string, string> = {
   width: 'Ancho (px)',
   height: 'Alto (px)',
   uploaded_at: 'Subida el',
+  animal_count: 'Animales',
+  counted_animals: 'Animales contados',
+  pen_consumption_id: 'Consumo por corral',
 }
 
 export function fieldLabel(field: string): string {

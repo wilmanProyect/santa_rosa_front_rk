@@ -61,6 +61,7 @@ const ICONS = {
   arrowLeft: <path d="M19 12H5M12 19l-7-7 7-7" />,
   chevronLeft: <path d="m15 18-6-6 6-6" />,
   chevronRight: <path d="m9 18 6-6-6-6" />,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
   minus: <path d="M5 12h14" />,
   animal: (
     <>

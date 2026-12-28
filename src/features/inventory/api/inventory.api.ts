@@ -16,6 +16,11 @@ import type {
   UploadedInventoryProof,
   InventoryMovementInput,
   InventorySummary,
+  PenConsumptionDetail,
+  PenConsumptionFilters,
+  PenConsumptionInput,
+  PenConsumptionList,
+  PenHeadcount,
 } from '../types/inventory.types'
 
 /** Las compras, los movimientos y los cambios devuelven el artículo actualizado, con sus compras. */
@@ -90,6 +95,18 @@ export const inventoryApi = {
 
   /** Si la salida se repartió entre lotes, anula toda la operación. */
   removeMovement: (id: string) => http<InventoryItemDetail>(`/inventory/movements/${id}`, { method: 'DELETE' }),
+
+  // Consumo por corral
+  penConsumptions: (filters: PenConsumptionFilters, signal?: AbortSignal) =>
+    http<PenConsumptionList>('/inventory/pen-consumptions', { query: { ...filters }, signal }),
+  penConsumption: (id: string) => http<PenConsumptionDetail>(`/inventory/pen-consumptions/${id}`),
+  penHeadcount: (locationId: string, date: string) =>
+    http<PenHeadcount>('/inventory/pen-consumptions/headcount', { query: { locationId, date } }),
+  createPenConsumption: (body: PenConsumptionInput) =>
+    http<PenConsumptionDetail>('/inventory/pen-consumptions', { method: 'POST', body }),
+  updatePenConsumption: (id: string, body: { animalCount?: number; notes?: string | null }) =>
+    http<PenConsumptionDetail>(`/inventory/pen-consumptions/${id}`, { method: 'PATCH', body }),
+  removePenConsumption: (id: string) => http<void>(`/inventory/pen-consumptions/${id}`, { method: 'DELETE' }),
 
   movements: (filters: InventoryMovementFilters, signal?: AbortSignal) =>
     http<Paginated<InventoryMovement>>('/inventory/movements', { query: { ...filters }, signal }),

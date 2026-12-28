@@ -376,6 +376,8 @@ export interface InventoryMovement {
   notes: string | null
   location: EntityRef | null
   group: EntityRef | null
+  /** Parte de un consumo por corral: se anula desde allí. */
+  penConsumptionId?: string | null
   supplier: string | null
   documentNumber: string | null
   currency?: InventoryCurrency | null
@@ -552,4 +554,83 @@ export interface InventoryCostsFilters {
   from: string
   to: string
   category?: InventoryCategory
+}
+
+// ---------- Consumo por corral ----------
+
+/** Productos por registro de consumo por corral. */
+export const PEN_CONSUMPTION_MAX_LINES = 30
+
+/** Un registro: varios productos dados a un corral en una fecha. Montos solo con `inventory:read-costs`. */
+export interface PenConsumption {
+  id: string
+  date: string
+  location: { id: string; name: string; type: string }
+  /** Animales que comieron: se usa para el costo por animal. */
+  animalCount: number
+  /** Los que el sistema contaba en el corral ese día. */
+  countedAnimals: number
+  notes: string | null
+  products: number
+  productNames: string[]
+  totalCost?: number
+  costPerAnimal?: number
+  createdAt: string
+  createdBy: EntityRef | null
+  updatedAt: string
+}
+
+export interface PenConsumptionLine {
+  itemId: string
+  name: string
+  category: InventoryCategory
+  unit: InventoryUnit
+  quantity: number
+  quantityPerAnimal: number
+  cost?: number
+  costPerAnimal?: number
+  /** De qué compras salió (primero lo que vence antes). */
+  batches: { batchId: string; batchNumber: string | null; expiresOn: string | null; quantity: number; unitCost?: number }[]
+}
+
+export interface PenConsumptionDetail extends PenConsumption {
+  lines: PenConsumptionLine[]
+}
+
+export interface PenConsumptionTotals {
+  records: number
+  animalCount: number
+  totalCost?: number
+  /** Suma del costo por animal de cada registro: lo que costó cada animal en el período. */
+  costPerAnimal?: number
+}
+
+export interface PenConsumptionList {
+  items: PenConsumption[]
+  total: number
+  page: number
+  limit: number
+  totals: PenConsumptionTotals
+}
+
+export interface PenConsumptionFilters extends PaginationParams {
+  locationId?: string
+  itemId?: string
+  from?: string
+  to?: string
+}
+
+export interface PenConsumptionInput {
+  locationId: string
+  date: string
+  /** Sin el campo: los animales que cuenta el sistema. */
+  animalCount?: number
+  notes?: string
+  lines: { itemId: string; quantity: number }[]
+}
+
+export interface PenHeadcount {
+  location: { id: string; name: string; type: string }
+  date: string
+  animals: number
 }

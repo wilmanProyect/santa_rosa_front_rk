@@ -61,3 +61,47 @@
   place-items: center;
   color: var(--color-muted);
 }
+
+/* Consumo por corral: líneas de productos */
+.pen-lines {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.pen-lines__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.pen-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.pen-line__remove {
+  margin-top: 28px;
+}
+.pen-estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted, rgba(0, 0, 0, 0.04));
+}
+@media (max-width: 560px) {
+  .pen-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pen-line__item {
+    grid-column: 1 / -1;
+  }
+  .pen-line__remove {
+    margin-top: 28px;
+  }
+}

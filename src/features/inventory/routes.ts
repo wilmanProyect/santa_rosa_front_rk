@@ -4,4 +4,5 @@ export const INVENTORY_ROUTES = {
   detailPattern: '/inventario/articulos/:itemId',
   movements: '/inventario/movimientos',
   costs: '/inventario/costos',
+  pens: '/inventario/por-corral',
 } as const

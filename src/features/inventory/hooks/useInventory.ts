@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { healthKeys } from '@/features/health'
+import { todayIso } from '@/shared/lib/format'
 import { inventoryApi } from '../api/inventory.api'
 import type {
   InventoryBatchInput,
@@ -10,6 +11,7 @@ import type {
   InventoryMovementFilters,
   InventoryMovementInput,
   InventoryReviewInput,
+  PenConsumptionFilters,
 } from '../types/inventory.types'
 
 export const inventoryKeys = {
@@ -20,6 +22,9 @@ export const inventoryKeys = {
   movements: (filters: InventoryMovementFilters) => [...inventoryKeys.all, 'movements', filters] as const,
   costs: (filters: InventoryCostsFilters) => [...inventoryKeys.all, 'costs', filters] as const,
   responsibles: () => [...inventoryKeys.all, 'responsibles'] as const,
+  pens: (filters: PenConsumptionFilters) => [...inventoryKeys.all, 'pens', filters] as const,
+  pen: (id: string) => [...inventoryKeys.all, 'pen', id] as const,
+  headcount: (locationId: string, date: string) => [...inventoryKeys.all, 'headcount', locationId, date] as const,
 }
 
 // ---------- Consultas ----------
@@ -178,4 +183,56 @@ export function useCreateReview() {
 export function useDeleteReview() {
   const invalidate = useInvalidateInventory()
   return useMutation({ mutationFn: (id: string) => inventoryApi.removeReview(id), onSuccess: invalidate })
+}
+
+// ---------- Consumo por corral ----------
+export function usePenConsumptions(filters: PenConsumptionFilters, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.pens(filters),
+    queryFn: ({ signal }) => inventoryApi.penConsumptions(filters, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function usePenConsumption(id: string | null) {
+  return useQuery({
+    queryKey: inventoryKeys.pen(id ?? ''),
+    queryFn: () => inventoryApi.penConsumption(id!),
+    enabled: !!id,
+  })
+}
+
+/** Animales que había en el corral ese día (para el costo por animal). */
+export function usePenHeadcount(locationId: string, date: string) {
+  return useQuery({
+    queryKey: inventoryKeys.headcount(locationId, date),
+    queryFn: () => inventoryApi.penHeadcount(locationId, date),
+    enabled: !!locationId && !!date && date <= todayIso(),
+  })
+}
+
+export function useCreatePenConsumption() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: inventoryApi.createPenConsumption,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+  })
+}
+
+export function useUpdatePenConsumption() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; animalCount?: number; notes?: string | null }) =>
+      inventoryApi.updatePenConsumption(id, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+  })
+}
+
+export function useDeletePenConsumption() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: inventoryApi.removePenConsumption,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+  })
 }

@@ -14,6 +14,18 @@ import { SALES_ROUTES } from '@/features/sales'
 import { USERS_ROUTES } from '@/features/users'
 import { PERMISSIONS } from '@/shared/config/permissions'
 import type { NavItem } from '@/shared/types/navigation.types'
+import type { IconName } from '@/shared/ui/Icon'
+
+/** Ícono de cada sección del menú (cabecera del árbol). */
+export const NAV_GROUP_ICONS: Record<string, IconName> = {
+  Ganado: 'animal',
+  Sanidad: 'shield',
+  Reproducción: 'heart',
+  Comercialización: 'cart',
+  Inventario: 'box',
+  Análisis: 'chart',
+  Administración: 'settings',
+}
 
 /** Menú principal. Al agregar un módulo nuevo, registrarlo aquí y en el router. */
 export const NAVIGATION: NavItem[] = [

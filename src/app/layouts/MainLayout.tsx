@@ -1,21 +1,64 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/features/auth'
 import { NotificationBell, PushBridge } from '@/features/notifications'
 import { storage } from '@/shared/lib/storage'
 import { isNavItemAllowed } from '@/shared/lib/navigation'
 import { BrandLogo, Icon } from '@/shared/ui'
-import { NAVIGATION } from '../navigation'
+import { NAV_GROUP_ICONS, NAVIGATION } from '../navigation'
+import type { NavItem } from '@/shared/types/navigation.types'
 import { SETTINGS_PATHS, SETTINGS_ROUTE } from '../settings/SettingsPage'
 import './main-layout.css'
 
 const COLLAPSED_KEY = 'sr.sidebarCollapsed'
+/** Secciones del menú que el usuario dejó abiertas. */
+const OPEN_GROUPS_KEY = 'sr.navOpenGroups'
+
+const matches = (pathname: string, path: string) =>
+  path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
+
+/**
+ * El ítem del menú de la página actual: el de la ruta más específica. Así
+ * Montas (`/reproduccion`) no queda marcado en Partos (`/reproduccion/partos`).
+ */
+function activeItemOf(items: NavItem[], pathname: string): NavItem | undefined {
+  let best: { item: NavItem; length: number } | undefined
+  for (const item of items) {
+    for (const path of [item.to, ...(item.alsoActiveOn ?? [])]) {
+      if (matches(pathname, path) && (!best || path.length > best.length)) best = { item, length: path.length }
+    }
+  }
+  return best?.item
+}
+
+function useMediaQuery(query: string): boolean {
+  const [matchesQuery, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const onChange = () => setMatches(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [query])
+  return matchesQuery
+}
+
+function readOpenGroups(): string[] | null {
+  try {
+    const value: unknown = JSON.parse(storage.get(OPEN_GROUPS_KEY) ?? 'null')
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null
+  } catch {
+    return null
+  }
+}
 
 export function MainLayout() {
   const { user, can } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   // En escritorio el menú se puede contraer a solo íconos; se recuerda la preferencia.
   const [collapsed, setCollapsed] = useState(() => storage.get(COLLAPSED_KEY) === '1')
+  // El menú contraído (solo íconos) existe solo en escritorio; en móvil siempre es completo.
+  const desktop = useMediaQuery('(min-width: 901px)')
+  const iconsOnly = collapsed && desktop
   // Los módulos de sistema (copias, auditoría) se abren desde Configuración.
   const items = NAVIGATION.filter((item) => item.placement !== 'settings' && isNavItemAllowed(item, can))
   const { pathname } = useLocation()
@@ -29,6 +72,36 @@ export function MainLayout() {
   }, [])
   // En móvil, el menú se cierra al elegir una opción.
   const closeMenu = () => setMenuOpen(false)
+
+  // Árbol del menú: cada sección se despliega; la de la página actual se abre sola.
+  const activeItem = activeItemOf(items, pathname)
+  const activeGroup = activeItem?.group
+  const withActive = (open: string[]) => (activeGroup && !open.includes(activeGroup) ? [...open, activeGroup] : open)
+  const [openGroups, setOpenGroups] = useState<string[]>(() => withActive(readOpenGroups() ?? []))
+  // Al navegar a otra sección, se abre (ajuste durante el render, sin efecto).
+  const [seenGroup, setSeenGroup] = useState(activeGroup)
+  if (seenGroup !== activeGroup) {
+    setSeenGroup(activeGroup)
+    setOpenGroups(withActive(openGroups))
+  }
+  useEffect(() => storage.set(OPEN_GROUPS_KEY, JSON.stringify(openGroups)), [openGroups])
+  const toggleGroup = (title: string) =>
+    setOpenGroups((open) => (open.includes(title) ? open.filter((t) => t !== title) : [...open, title]))
+
+  const renderLink = (item: NavItem) => (
+    <li key={item.to}>
+      <NavLink
+        to={item.to}
+        end={item.to === '/'}
+        className={() => (item === activeItem ? 'active' : undefined)}
+        onClick={closeMenu}
+        title={collapsed ? item.label : undefined}
+      >
+        <Icon name={item.icon} />
+        <span className="layout__label">{item.label}</span>
+      </NavLink>
+    </li>
+  )
 
   function toggleCollapsed() {
     setCollapsed((current) => {
@@ -83,31 +156,41 @@ export function MainLayout() {
         </button>
 
         <nav aria-label="Principal" className="layout__nav">
-          {groups.map((group) => (
-            <div key={group.title ?? 'main'} className="layout__nav-group">
-              {group.title && <span className="layout__nav-title">{group.title}</span>}
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/'}
-                      className={({ isActive }) =>
-                        isActive || item.alsoActiveOn?.some((p) => pathname === p || pathname.startsWith(`${p}/`))
-                          ? 'active'
-                          : undefined
-                      }
-                      onClick={closeMenu}
-                      title={collapsed ? item.label : undefined}
-                    >
-                      <Icon name={item.icon} />
-                      <span className="layout__label">{item.label}</span>
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {groups.map((group) => {
+            if (!group.title) {
+              return (
+                <ul key="main" className="layout__nav-root">
+                  {group.items.map(renderLink)}
+                </ul>
+              )
+            }
+            const open = openGroups.includes(group.title)
+            const id = `nav-group-${group.title.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`
+            return (
+              <div
+                key={group.title}
+                className={['layout__nav-group', open && 'is-open', activeGroup === group.title && 'has-active']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <button
+                  type="button"
+                  className="layout__nav-toggle"
+                  aria-expanded={open}
+                  aria-controls={id}
+                  onClick={() => toggleGroup(group.title!)}
+                >
+                  <Icon name={NAV_GROUP_ICONS[group.title] ?? 'layers'} />
+                  <span className="layout__label">{group.title}</span>
+                  <Icon name="chevronDown" size={16} className="layout__nav-chevron" />
+                </button>
+                {/* Contraído (solo íconos) se ven todos; desplegado, solo las secciones abiertas. */}
+                <div className="layout__nav-collapse" id={id} inert={!open && !iconsOnly}>
+                  <ul className="layout__nav-children">{group.items.map(renderLink)}</ul>
+                </div>
+              </div>
+            )
+          })}
         </nav>
 
         <div className="layout__user">
