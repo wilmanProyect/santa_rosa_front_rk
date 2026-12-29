@@ -12,6 +12,8 @@ import type {
   InventoryMovementInput,
   InventoryReviewInput,
   PenConsumptionFilters,
+  ProductionFilters,
+  RecipeInput,
 } from '../types/inventory.types'
 
 export const inventoryKeys = {
@@ -25,6 +27,9 @@ export const inventoryKeys = {
   pens: (filters: PenConsumptionFilters) => [...inventoryKeys.all, 'pens', filters] as const,
   pen: (id: string) => [...inventoryKeys.all, 'pen', id] as const,
   headcount: (locationId: string, date: string) => [...inventoryKeys.all, 'headcount', locationId, date] as const,
+  recipes: (filters: object) => [...inventoryKeys.all, 'recipes', filters] as const,
+  productions: (filters: ProductionFilters) => [...inventoryKeys.all, 'productions', filters] as const,
+  production: (id: string) => [...inventoryKeys.all, 'production', id] as const,
 }
 
 // ---------- Consultas ----------
@@ -236,3 +241,50 @@ export function useDeletePenConsumption() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
   })
 }
+
+// ---------- Elaboración ----------
+export function useRecipes(filters: { outputItemId?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' }, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.recipes(filters),
+    queryFn: () => inventoryApi.recipes(filters),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useProductions(filters: ProductionFilters, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.productions(filters),
+    queryFn: ({ signal }) => inventoryApi.productions(filters, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useProduction(id: string | null) {
+  return useQuery({
+    queryKey: inventoryKeys.production(id ?? ''),
+    queryFn: () => inventoryApi.production(id!),
+    enabled: !!id,
+  })
+}
+
+/** Toda mutación de elaboración cambia stock, costos y fórmulas: se refresca el inventario completo. */
+function useInventoryMutation<A, R>(fn: (args: A) => Promise<R>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+  })
+}
+
+export const useCreateRecipe = () => useInventoryMutation(inventoryApi.createRecipe)
+export const useUpdateRecipe = () =>
+  useInventoryMutation(({ id, ...body }: Partial<RecipeInput> & { id: string }) => inventoryApi.updateRecipe(id, body))
+export const useDeleteRecipe = () => useInventoryMutation(inventoryApi.removeRecipe)
+export const useCreateProduction = () => useInventoryMutation(inventoryApi.createProduction)
+export const useUpdateProduction = () =>
+  useInventoryMutation(({ id, notes }: { id: string; notes: string | null }) =>
+    inventoryApi.updateProduction(id, { notes }),
+  )
+export const useDeleteProduction = () => useInventoryMutation(inventoryApi.removeProduction)

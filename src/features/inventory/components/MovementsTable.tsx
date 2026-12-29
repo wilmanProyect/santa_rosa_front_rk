@@ -16,6 +16,8 @@ const TONES: Record<InventoryHistoryType, 'success' | 'info' | 'warning' | 'dang
   ADJUSTMENT_OUT: 'warning',
   LOSS: 'danger',
   EXPIRED: 'danger',
+  PRODUCTION: 'info',
+  PRODUCED: 'success',
 }
 
 /** Historial de compras y movimientos. `showItem`: columna del artículo (historial general). */
@@ -34,7 +36,11 @@ export function MovementsTable({
   const remove = useDeleteMovement()
   const [deleting, setDeleting] = useState<InventoryMovement | null>(null)
   const canRemove = (m: InventoryMovement) =>
-    m.type !== 'PURCHASE' && !m.penConsumptionId && (m.type === 'CONSUMPTION' ? access.move : access.adjust)
+    m.type !== 'PURCHASE' &&
+    m.type !== 'PRODUCED' &&
+    !m.penConsumptionId &&
+    !m.productionId &&
+    (m.type === 'CONSUMPTION' ? access.move : access.adjust)
   const anyAction = movements.some(canRemove)
   const split = deleting?.operationId ? movements.filter((m) => m.operationId === deleting.operationId).length : 0
   const cols = 4 + (showItem ? 1 : 0) + (access.seeCosts ? 1 : 0) + (anyAction ? 1 : 0)
@@ -108,6 +114,7 @@ export function MovementsTable({
                     m.reason,
                     m.penConsumptionId ? m.location && `Consumo por corral: ${m.location.name}` : m.location && `En ${m.location.name}`,
                     m.group && `Lote de manejo ${m.group.name}`,
+                    m.type === 'PRODUCED' && 'Elaboración propia',
                     m.supplier && `Proveedor: ${m.supplier}`,
                     m.documentNumber && `Factura ${m.documentNumber}`,
                     m.hasProof && 'Con comprobante',

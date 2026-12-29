@@ -21,6 +21,12 @@ import type {
   PenConsumptionInput,
   PenConsumptionList,
   PenHeadcount,
+  ProductionDetail,
+  ProductionFilters,
+  ProductionInput,
+  ProductionList,
+  Recipe,
+  RecipeInput,
 } from '../types/inventory.types'
 
 /** Las compras, los movimientos y los cambios devuelven el artículo actualizado, con sus compras. */
@@ -107,6 +113,23 @@ export const inventoryApi = {
   updatePenConsumption: (id: string, body: { animalCount?: number; notes?: string | null }) =>
     http<PenConsumptionDetail>(`/inventory/pen-consumptions/${id}`, { method: 'PATCH', body }),
   removePenConsumption: (id: string) => http<void>(`/inventory/pen-consumptions/${id}`, { method: 'DELETE' }),
+
+  // Elaboración: fórmulas y elaboraciones
+  recipes: (filters: { outputItemId?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' }) =>
+    http<Recipe[]>('/inventory/recipes', { query: { ...filters } }),
+  recipe: (id: string) => http<Recipe>(`/inventory/recipes/${id}`),
+  createRecipe: (body: RecipeInput) => http<Recipe>('/inventory/recipes', { method: 'POST', body }),
+  updateRecipe: (id: string, body: Partial<RecipeInput>) =>
+    http<Recipe>(`/inventory/recipes/${id}`, { method: 'PATCH', body }),
+  removeRecipe: (id: string) => http<void>(`/inventory/recipes/${id}`, { method: 'DELETE' }),
+  productions: (filters: ProductionFilters, signal?: AbortSignal) =>
+    http<ProductionList>('/inventory/productions', { query: { ...filters }, signal }),
+  production: (id: string) => http<ProductionDetail>(`/inventory/productions/${id}`),
+  createProduction: (body: ProductionInput) =>
+    http<ProductionDetail>('/inventory/productions', { method: 'POST', body }),
+  updateProduction: (id: string, body: { notes: string | null }) =>
+    http<ProductionDetail>(`/inventory/productions/${id}`, { method: 'PATCH', body }),
+  removeProduction: (id: string) => http<void>(`/inventory/productions/${id}`, { method: 'DELETE' }),
 
   movements: (filters: InventoryMovementFilters, signal?: AbortSignal) =>
     http<Paginated<InventoryMovement>>('/inventory/movements', { query: { ...filters }, signal }),

@@ -1,17 +1,16 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { locationsApi, locationsKeys } from '@/features/locations'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate, todayIso } from '@/shared/lib/format'
 import { Alert, Button, Dialog, Icon, SelectField, TextAreaField, TextField, useToast } from '@/shared/ui'
-import { useCreatePenConsumption, useInventoryItems, usePenHeadcount } from '../hooks/useInventory'
+import { useConsumableItems } from '../hooks/useConsumableItems'
+import { useCreatePenConsumption, usePenHeadcount } from '../hooks/useInventory'
 import { formatQuantity, parseQuantity, useInventoryAccess } from '../lib/inventory'
 import {
   CATEGORY_LABELS,
   PEN_CONSUMPTION_MAX_LINES,
   UNIT_SHORT,
-  isConsumable,
-  type InventoryCategory,
   type InventoryItem,
 } from '../types/inventory.types'
 
@@ -27,7 +26,6 @@ interface Line {
   quantity: string
 }
 
-const CONSUMABLE_CATEGORIES: InventoryCategory[] = ['FEED', 'MEDICINE', 'VET_SUPPLY']
 const MAX_ANIMALS = 100_000
 
 let nextKey = 1
@@ -89,14 +87,7 @@ function PenConsumptionForm({
   const counted = headcount.data?.animals ?? null
 
   // Lo que se consume: alimentos, medicamentos e insumos veterinarios consumibles.
-  const feed = useInventoryItems({ category: 'FEED', status: 'ACTIVE', limit: 100 })
-  const medicine = useInventoryItems({ category: 'MEDICINE', status: 'ACTIVE', limit: 100 })
-  const supplies = useInventoryItems({ category: 'VET_SUPPLY', supplyType: 'CONSUMABLE', status: 'ACTIVE', limit: 100 })
-  const itemsPending = feed.isPending || medicine.isPending || supplies.isPending
-  const items = useMemo(() => {
-    const all = [...(feed.data?.items ?? []), ...(medicine.data?.items ?? []), ...(supplies.data?.items ?? [])]
-    return new Map(all.filter((i) => isConsumable(i)).map((i) => [i.id, i]))
-  }, [feed.data, medicine.data, supplies.data])
+  const { items, groups, pending: itemsPending } = useConsumableItems()
 
   const typedAnimals = animals.trim() === '' ? null : Number(animals)
   const animalCount = typedAnimals ?? counted
@@ -165,10 +156,6 @@ function PenConsumptionForm({
   }
 
   const chosen = new Set(lines.map((l) => l.itemId))
-  const groups = CONSUMABLE_CATEGORIES.map((c) => ({
-    category: c,
-    items: [...items.values()].filter((i) => i.category === c).sort((a, b) => a.name.localeCompare(b.name)),
-  })).filter((g) => g.items.length > 0)
 
   return (
     <form className="dialog__form" onSubmit={handleSubmit} noValidate>

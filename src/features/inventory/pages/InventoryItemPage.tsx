@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import {
   DOSAGE_FORM_LABELS,
   DOSE_UNIT_LABELS,
@@ -351,6 +351,13 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                     <td className="nowrap">
                       {formatDate(b.receivedOn)}
                       {durable && b.batchNumber && <div className="small">Serie {b.batchNumber}</div>}
+                      {b.productionId && (
+                        <div className="small">
+                          <Link to={INVENTORY_ROUTES.production} title="Se anula desde Elaboración">
+                            Elaboración propia
+                          </Link>
+                        </div>
+                      )}
                       {(b.supplier || b.documentNumber) && (
                         <div className="muted small">
                           {[b.supplier, b.documentNumber && `Fact. ${b.documentNumber}`].filter(Boolean).join(' · ')}
@@ -431,7 +438,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                     {batchActions && (
                       <td className="table__actions">
                         <span className="row">
-                          {access.purchase && (
+                          {access.purchase && !b.productionId && (
                             <button
                               type="button"
                               className="icon-btn"
@@ -442,7 +449,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                               <Icon name="edit" />
                             </button>
                           )}
-                          {access.purchase && b.movements === 0 && (
+                          {access.purchase && b.movements === 0 && !b.productionId && (
                             <button
                               type="button"
                               className="icon-btn icon-btn--danger"

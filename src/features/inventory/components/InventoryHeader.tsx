@@ -4,12 +4,13 @@ import { PageHeader, Tabs, type TabItem } from '@/shared/ui'
 import { useInventoryAccess } from '../lib/inventory'
 import { INVENTORY_ROUTES } from '../routes'
 
-type Section = 'existencias' | 'movimientos' | 'corrales' | 'costos'
+type Section = 'existencias' | 'movimientos' | 'corrales' | 'elaboracion' | 'costos'
 
 const PATHS: Record<Section, string> = {
   existencias: INVENTORY_ROUTES.list,
   movimientos: INVENTORY_ROUTES.movements,
   corrales: INVENTORY_ROUTES.pens,
+  elaboracion: INVENTORY_ROUTES.production,
   costos: INVENTORY_ROUTES.costs,
 }
 
@@ -29,6 +30,7 @@ export function InventoryHeader({
     { id: 'existencias', label: 'Existencias', icon: 'layers' },
     { id: 'movimientos', label: 'Movimientos', icon: 'move' },
     { id: 'corrales', label: 'Por corral', icon: 'pin' },
+    { id: 'elaboracion', label: 'Elaboración', icon: 'flask' },
     ...(seeCosts ? [{ id: 'costos' as const, label: 'Costos', icon: 'dollar' as const }] : []),
   ]
   return (

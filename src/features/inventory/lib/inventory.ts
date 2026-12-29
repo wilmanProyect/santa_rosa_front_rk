@@ -55,6 +55,8 @@ export function useInventoryAccess() {
     move: can(PERMISSIONS.INVENTORY_MOVE),
     /** Ajustes y bajas; estado, responsable y revisiones de herramientas y equipos. */
     adjust: can(PERMISSIONS.INVENTORY_ADJUST),
+    /** Registrar y anular elaboraciones (balanceado y otras mezclas). */
+    produce: can(PERMISSIONS.INVENTORY_PRODUCE),
     /** Subir y cambiar fotos. */
     photos: can(PERMISSIONS.INVENTORY_MANAGE) || can(PERMISSIONS.INVENTORY_ADJUST),
   }

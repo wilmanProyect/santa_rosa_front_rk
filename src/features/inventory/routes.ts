@@ -5,4 +5,5 @@ export const INVENTORY_ROUTES = {
   movements: '/inventario/movimientos',
   costs: '/inventario/costos',
   pens: '/inventario/por-corral',
+  production: '/inventario/elaboracion',
 } as const

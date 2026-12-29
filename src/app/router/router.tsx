@@ -24,6 +24,7 @@ import {
   InventoryItemPage,
   InventoryMovementsPage,
   InventoryPensPage,
+  InventoryProductionPage,
   InventoryPage,
   INVENTORY_ROUTES,
 } from '@/features/inventory'
@@ -196,6 +197,7 @@ export const router = createBrowserRouter([
               { path: INVENTORY_ROUTES.detailPattern, element: <InventoryItemPage /> },
               { path: INVENTORY_ROUTES.movements, element: <InventoryMovementsPage /> },
               { path: INVENTORY_ROUTES.pens, element: <InventoryPensPage /> },
+              { path: INVENTORY_ROUTES.production, element: <InventoryProductionPage /> },
             ],
           },
           {

@@ -80,7 +80,8 @@ function monthPoints(byMonth: InventoryCosts['byMonth'], pick: (m: InventoryCost
 
 function CostsView({ data }: { data: InventoryCosts }) {
   const { totals } = data
-  const empty = !totals.purchases && !totals.consumption && !totals.losses && !totals.adjustmentsIn
+  const empty =
+    !totals.purchases && !totals.consumption && !totals.losses && !totals.adjustmentsIn && !totals.produced
   if (empty) return <div className="empty">No hay compras ni movimientos en este período.</div>
   return (
     <div className="stack">
@@ -93,6 +94,15 @@ function CostsView({ data }: { data: InventoryCosts }) {
             value: formatBs(totals.losses),
             detail: totals.adjustmentsIn ? `Ajustes a favor: ${formatBs(totals.adjustmentsIn)}` : 'Ajustes, roturas, vencidos',
           },
+          ...(totals.produced
+            ? [
+                {
+                  label: 'Elaborado',
+                  value: formatBs(totals.produced),
+                  detail: `Insumos usados: ${formatBs(totals.usedInProduction ?? 0)} (no suman al consumo)`,
+                },
+              ]
+            : []),
         ]}
       />
       <div className="ind-grid">
@@ -154,8 +164,16 @@ function CostsView({ data }: { data: InventoryCosts }) {
                   <td className="num nowrap">
                     {i.purchasedQuantity ? formatQuantity(i.purchasedQuantity, i.unit) : '—'}
                     {i.purchases > 0 && <div className="muted small">{formatBs(i.purchases)}</div>}
+                    {i.producedQuantity > 0 && (
+                      <div className="muted small">Elaborado: {formatQuantity(i.producedQuantity, i.unit)}</div>
+                    )}
                   </td>
-                  <td className="num nowrap">{i.consumedQuantity ? formatQuantity(i.consumedQuantity, i.unit) : '—'}</td>
+                  <td className="num nowrap">
+                    {i.consumedQuantity ? formatQuantity(i.consumedQuantity, i.unit) : '—'}
+                    {i.usedInProductionQuantity > 0 && (
+                      <div className="muted small">A elaboración: {formatQuantity(i.usedInProductionQuantity, i.unit)}</div>
+                    )}
+                  </td>
                   <td className="num nowrap">{i.lostQuantity ? formatQuantity(i.lostQuantity, i.unit) : '—'}</td>
                   <td className="num nowrap">{formatBs(i.consumption)}</td>
                   <td className="num nowrap">{formatBs(i.losses)}</td>

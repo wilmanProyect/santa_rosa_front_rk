@@ -75,6 +75,7 @@ export const PERMISSIONS = {
   INVENTORY_PURCHASE: 'inventory:purchase',
   INVENTORY_MOVE: 'inventory:move',
   INVENTORY_ADJUST: 'inventory:adjust',
+  INVENTORY_PRODUCE: 'inventory:produce',
 
   INDICATORS_READ: 'indicators:read',
   BACKUPS_RESTORE: 'backups:restore',

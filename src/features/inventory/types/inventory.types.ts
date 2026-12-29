@@ -16,7 +16,8 @@ export type MassMeasure = 'QUINTAL' | 'ARROBA' | 'POUND' | 'TON'
 /** Unidad en que se registró una compra. */
 export type PurchaseUnit = InventoryUnit | MassMeasure
 export type InventoryMovementType = 'CONSUMPTION' | 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'LOSS' | 'EXPIRED'
-export type InventoryHistoryType = InventoryMovementType | 'PURCHASE'
+/** `PRODUCTION`: salida de un insumo a una elaboración; `PRODUCED`: lo elaborado que entra al stock. */
+export type InventoryHistoryType = InventoryMovementType | 'PURCHASE' | 'PRODUCTION' | 'PRODUCED'
 export type InventoryBatchStatus = 'OK' | 'EXPIRING' | 'EXPIRED' | 'EMPTY'
 export type InventoryCurrency = 'BOB' | 'USD'
 export type InventoryAlert = 'LOW_STOCK' | 'EXPIRING' | 'EXPIRED' | 'REVIEW_DUE'
@@ -181,6 +182,8 @@ export const MOVEMENT_LABELS: Record<InventoryHistoryType, string> = {
   ADJUSTMENT_OUT: 'Ajuste en contra',
   LOSS: 'Baja',
   EXPIRED: 'Vencido',
+  PRODUCTION: 'Salida a elaboración',
+  PRODUCED: 'Elaboración',
 }
 
 export const BATCH_STATUS_LABELS: Record<InventoryBatchStatus, string> = {
@@ -303,6 +306,8 @@ export interface InventoryBatch {
   lastReviewOn: string | null
   nextReviewOn: string | null
   reviewStatus: ReviewStatus | null
+  /** Lote que salió de una elaboración: no se edita ni se borra como compra. */
+  productionId: string | null
   movements: number
   status: InventoryBatchStatus
   createdAt: string
@@ -378,6 +383,8 @@ export interface InventoryMovement {
   group: EntityRef | null
   /** Parte de un consumo por corral: se anula desde allí. */
   penConsumptionId?: string | null
+  /** Parte de una elaboración (insumo que salió o lo elaborado): se anula desde allí. */
+  productionId?: string | null
   supplier: string | null
   documentNumber: string | null
   currency?: InventoryCurrency | null
@@ -528,6 +535,10 @@ export interface InventoryCostTotals {
   consumption: number
   losses: number
   adjustmentsIn: number
+  /** Lo elaborado que entró, al costo de sus insumos. */
+  produced?: number
+  /** Insumos que salieron a elaboraciones. */
+  usedInProduction?: number
 }
 
 export interface InventoryCosts {
@@ -545,6 +556,8 @@ export interface InventoryCosts {
     purchasedQuantity: number
     consumedQuantity: number
     lostQuantity: number
+    producedQuantity: number
+    usedInProductionQuantity: number
   })[]
   byLocation: { id: string | null; name: string; consumption: number }[]
   byGroup: { id: string | null; name: string; consumption: number }[]
@@ -633,4 +646,113 @@ export interface PenHeadcount {
   location: { id: string; name: string; type: string }
   date: string
   animals: number
+}
+
+// ---------- Elaboración (balanceado y otras mezclas) ----------
+
+/** Insumos por fórmula o elaboración. */
+export const PRODUCTION_MAX_LINES = 30
+
+export interface RecipeLine {
+  itemId: string
+  name: string
+  category: InventoryCategory
+  unit: InventoryUnit
+  isActive: boolean
+  /** Para la cantidad base de la fórmula, en la unidad del insumo. */
+  quantity: number
+  stock: number
+  averageCost?: number | null
+  estimatedCost?: number | null
+}
+
+/** Fórmula guardada: cuánto de cada insumo lleva para `baseQuantity` del producto. */
+export interface Recipe {
+  id: string
+  name: string
+  output: { id: string; name: string; category: InventoryCategory; unit: InventoryUnit }
+  baseQuantity: number
+  notes: string | null
+  isActive: boolean
+  lines: RecipeLine[]
+  productions: number
+  lastProduction: string | null
+  /** Con el costo promedio actual de los insumos; null si alguno no tiene stock. */
+  estimatedCost?: number | null
+  estimatedUnitCost?: number | null
+  /** Suma de insumos, si todos van en la unidad del producto. */
+  inputQuantity: number | null
+  createdAt: string
+  createdBy: EntityRef | null
+  updatedAt: string
+}
+
+export interface RecipeInput {
+  outputItemId: string
+  name: string
+  baseQuantity: number
+  notes?: string | null
+  lines: { itemId: string; quantity: number }[]
+  isActive?: boolean
+}
+
+export interface Production {
+  id: string
+  date: string
+  recipe: EntityRef | null
+  output: { id: string; name: string; category: InventoryCategory; unit: InventoryUnit }
+  batch: { id: string; batchNumber: string | null; expiresOn: string | null; remaining: number; movements: number }
+  plannedQuantity: number | null
+  producedQuantity: number
+  inputCost?: number
+  unitCost?: number
+  inputs: number
+  inputNames: string[]
+  notes: string | null
+  createdAt: string
+  createdBy: EntityRef | null
+}
+
+export interface ProductionLine {
+  itemId: string
+  name: string
+  category: InventoryCategory
+  unit: InventoryUnit
+  quantity: number
+  cost?: number
+  batches: { batchId: string; batchNumber: string | null; expiresOn: string | null; quantity: number; unitCost?: number }[]
+}
+
+export interface ProductionDetail extends Production {
+  lines: ProductionLine[]
+  /** Cuánto menos se obtuvo que la suma de insumos; null si van en otras unidades. */
+  shrinkage: { inputQuantity: number; percent: number } | null
+}
+
+export interface ProductionList {
+  items: Production[]
+  total: number
+  page: number
+  limit: number
+  totals: { productions: number; producedQuantity: number; inputCost?: number }
+}
+
+export interface ProductionFilters extends PaginationParams {
+  outputItemId?: string
+  recipeId?: string
+  inputItemId?: string
+  from?: string
+  to?: string
+}
+
+export interface ProductionInput {
+  recipeId?: string
+  outputItemId: string
+  date: string
+  plannedQuantity?: number
+  producedQuantity: number
+  expiresOn?: string
+  batchNumber?: string
+  notes?: string
+  lines: { itemId: string; quantity: number }[]
 }
