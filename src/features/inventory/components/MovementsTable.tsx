@@ -40,6 +40,7 @@ export function MovementsTable({
     m.type !== 'PRODUCED' &&
     !m.penConsumptionId &&
     !m.productionId &&
+    !m.healthRecordId &&
     (m.type === 'CONSUMPTION' ? access.move : access.adjust)
   const anyAction = movements.some(canRemove)
   const split = deleting?.operationId ? movements.filter((m) => m.operationId === deleting.operationId).length : 0
@@ -115,6 +116,7 @@ export function MovementsTable({
                     m.penConsumptionId ? m.location && `Consumo por corral: ${m.location.name}` : m.location && `En ${m.location.name}`,
                     m.group && `Lote de manejo ${m.group.name}`,
                     m.type === 'PRODUCED' && 'Elaboración propia',
+                    m.healthRecordId && 'Aplicación sanitaria (se anula borrando el registro sanitario)',
                     m.supplier && `Proveedor: ${m.supplier}`,
                     m.documentNumber && `Factura ${m.documentNumber}`,
                     m.hasProof && 'Con comprobante',

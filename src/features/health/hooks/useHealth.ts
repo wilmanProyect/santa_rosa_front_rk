@@ -73,6 +73,10 @@ function useInvalidateHealth() {
       queryClient.invalidateQueries({ queryKey: healthKeys.reminders }),
       // Un registro sanitario cumple el control sanitario (feature controls).
       queryClient.invalidateQueries({ queryKey: ['controls'] }),
+      // Borrar el registro de una aplicación del protocolo de crías la vuelve a pendiente
+      // y devuelve la dosis al inventario.
+      queryClient.invalidateQueries({ queryKey: ['newborn-protocol'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
       ...animalIds
         .filter((id): id is string => !!id)
         .map((id) => queryClient.invalidateQueries({ queryKey: animalsKeys.detail(id) })),

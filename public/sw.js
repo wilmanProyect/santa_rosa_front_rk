@@ -8,6 +8,7 @@ const ROUTES = {
   LOCATION: (t) => `/ubicaciones/${t.id}`,
   ANIMAL_GROUP: (t) => `/lotes/${t.id}`,
   SALE: (t) => `/ventas/${t.id}`,
+  NEWBORN_PROTOCOL: (t) => `/sanidad/protocolo-crias${t.filter ? `?estado=${t.filter}` : ''}`,
 }
 
 /** Destinos que necesitan un id para armar la URL. */

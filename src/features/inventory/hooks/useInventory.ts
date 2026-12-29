@@ -27,6 +27,8 @@ export const inventoryKeys = {
   pens: (filters: PenConsumptionFilters) => [...inventoryKeys.all, 'pens', filters] as const,
   pen: (id: string) => [...inventoryKeys.all, 'pen', id] as const,
   headcount: (locationId: string, date: string) => [...inventoryKeys.all, 'headcount', locationId, date] as const,
+  ageFactors: () => [...inventoryKeys.all, 'age-factors'] as const,
+  animalCosts: (animalId: string) => [...inventoryKeys.all, 'animal-costs', animalId] as const,
   recipes: (filters: object) => [...inventoryKeys.all, 'recipes', filters] as const,
   productions: (filters: ProductionFilters) => [...inventoryKeys.all, 'productions', filters] as const,
   production: (id: string) => [...inventoryKeys.all, 'production', id] as const,
@@ -217,18 +219,59 @@ export function usePenHeadcount(locationId: string, date: string) {
   })
 }
 
+/** Al registrar se pueden mover animales para cuadrar el corral: se refresca también el rebaño. */
 export function useCreatePenConsumption() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: inventoryApi.createPenConsumption,
+    onSuccess: (saved) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        ...(saved.moved.added + saved.moved.removed > 0
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['locations'] }),
+              queryClient.invalidateQueries({ queryKey: ['animal-groups'] }),
+              queryClient.invalidateQueries({ queryKey: ['movements'] }),
+              queryClient.invalidateQueries({ queryKey: ['animals'] }),
+            ]
+          : []),
+      ]),
+  })
+}
+
+export function useAgeFactors(enabled = true) {
+  return useQuery({ queryKey: inventoryKeys.ageFactors(), queryFn: inventoryApi.ageFactors, enabled })
+}
+
+export function useReplaceAgeFactors() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: inventoryApi.replaceAgeFactors,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+  })
+}
+
+/** Costo acumulado del animal (compra + sanidad + alimento). Exige ver costos del inventario. */
+export function useAnimalCosts(animalId: string, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.animalCosts(animalId),
+    queryFn: () => inventoryApi.animalCosts(animalId),
+    enabled: enabled && !!animalId,
+  })
+}
+
+export function useSetPurchaseCost(animalId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (cost: number | null) => inventoryApi.setPurchaseCost(animalId, cost),
+    onSuccess: (data) => queryClient.setQueryData(inventoryKeys.animalCosts(animalId), data),
   })
 }
 
 export function useUpdatePenConsumption() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; animalCount?: number; notes?: string | null }) =>
+    mutationFn: ({ id, ...body }: { id: string; notes?: string | null }) =>
       inventoryApi.updatePenConsumption(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
   })

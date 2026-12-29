@@ -2,6 +2,7 @@
 export { HealthRecordsPage } from './pages/HealthRecordsPage'
 export { HealthBatchPage, HealthEventPage, type LoadAnimalsSlot } from './pages/HealthEventPage'
 export { VeterinaryProductsPage } from './pages/VeterinaryProductsPage'
+export { NewbornProtocolPage } from './pages/NewbornProtocolPage'
 export { AnimalHealthPanel } from './components/AnimalHealthPanel'
 export { RemindersCard } from './components/RemindersCard'
 export { HealthRecordDialog, type HealthAnimalContext } from './components/HealthRecordDialog'

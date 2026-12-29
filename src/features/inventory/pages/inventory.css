@@ -85,6 +85,87 @@
 .pen-line__remove {
   margin-top: 28px;
 }
+/* Costo del animal (pestaña de la ficha) */
+.cost-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cost-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.cost-tile--total {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.cost-tile__label {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.cost-tile__value {
+  font-size: 1.25rem;
+  color: var(--color-heading);
+}
+.cost-tile__detail {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+/* Consumo por corral: animales del corral y cuadre */
+.pen-animals > summary {
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.pen-animals__list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.pen-animals__list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+.pen-reconcile {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-warning);
+  border-radius: 10px;
+  background: var(--color-warning-soft);
+}
+.pen-reconcile__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-warning);
+}
+.pen-reconcile__head strong {
+  color: var(--color-text);
+}
+.pen-allocations td.num,
+.pen-allocations th.num {
+  text-align: right;
+}
+.factor-table input {
+  width: 100%;
+}
 .pen-estimate {
   display: flex;
   flex-wrap: wrap;

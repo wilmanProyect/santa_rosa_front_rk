@@ -16,6 +16,9 @@ import type {
   UploadedInventoryProof,
   InventoryMovementInput,
   InventorySummary,
+  AgeFactor,
+  AnimalCosts,
+  PenConsumptionCreated,
   PenConsumptionDetail,
   PenConsumptionFilters,
   PenConsumptionInput,
@@ -109,10 +112,19 @@ export const inventoryApi = {
   penHeadcount: (locationId: string, date: string) =>
     http<PenHeadcount>('/inventory/pen-consumptions/headcount', { query: { locationId, date } }),
   createPenConsumption: (body: PenConsumptionInput) =>
-    http<PenConsumptionDetail>('/inventory/pen-consumptions', { method: 'POST', body }),
-  updatePenConsumption: (id: string, body: { animalCount?: number; notes?: string | null }) =>
+    http<PenConsumptionCreated>('/inventory/pen-consumptions', { method: 'POST', body }),
+  updatePenConsumption: (id: string, body: { notes?: string | null }) =>
     http<PenConsumptionDetail>(`/inventory/pen-consumptions/${id}`, { method: 'PATCH', body }),
   removePenConsumption: (id: string) => http<void>(`/inventory/pen-consumptions/${id}`, { method: 'DELETE' }),
+  ageFactors: () => http<AgeFactor[]>('/inventory/pen-consumptions/age-factors'),
+  replaceAgeFactors: (rows: AgeFactor[]) =>
+    http<{ rows: AgeFactor[]; consumptions: number }>('/inventory/pen-consumptions/age-factors', {
+      method: 'PUT',
+      body: { rows: rows.map(({ fromDay, factor, note }) => ({ fromDay, factor, note })) },
+    }),
+  animalCosts: (animalId: string) => http<AnimalCosts>(`/animals/${animalId}/costs`),
+  setPurchaseCost: (animalId: string, purchaseCost: number | null) =>
+    http<AnimalCosts>(`/animals/${animalId}/purchase-cost`, { method: 'PUT', body: { purchaseCost } }),
 
   // Elaboración: fórmulas y elaboraciones
   recipes: (filters: { outputItemId?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' }) =>

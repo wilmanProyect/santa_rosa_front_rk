@@ -40,7 +40,7 @@ export function IndicatorsPage() {
   return (
     <div className="indicators">
       <PageHeader
-        eyebrow="Análisis"
+        eyebrow="Dashboard"
         title="Indicadores"
         description="Rebaño, inventario, crecimiento, mortalidad y costos sanitarios, calculados con los datos ya registrados."
       />

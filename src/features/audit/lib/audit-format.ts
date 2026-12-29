@@ -83,6 +83,12 @@ const FIELD_LABELS: Record<string, string> = {
   health_interval_months: 'Control sanitario cada (meses)',
   weaning_age_months: 'Edad de destete (meses)',
   weaning_tracking_from: 'Seguir el destete desde',
+  tracking_from: 'Seguir las crías nacidas desde',
+  age_days: 'Días de nacido',
+  stage: 'Etapa',
+  product_name: 'Producto',
+  health_record_id: 'Registro sanitario',
+  step_id: 'Paso del protocolo',
   upcoming_days: 'Avisar con anticipación (días)',
   run_hour: 'Hora de la revisión diaria',
   // Reproducción
@@ -452,6 +458,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     POUND: 'libras (0,46 kg)',
     TON: 'toneladas',
   },
+  'newborn_protocol_applications.status': { APPLIED: 'Aplicado', SKIPPED: 'No se aplicó' },
   'inventory_movements.type': {
     CONSUMPTION: 'Consumo',
     ADJUSTMENT_IN: 'Ajuste a favor',

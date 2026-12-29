@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { AnimalSummary } from '@/features/animals'
+import { useAuth } from '@/features/auth'
 import { locationsApi, locationsKeys } from '@/features/locations'
 import { getErrorMessage } from '@/shared/api/api-error'
+import { PERMISSIONS } from '@/shared/config/permissions'
 import { formatBs, formatDate, todayIso } from '@/shared/lib/format'
 import { Alert, Button, Dialog, Icon, SelectField, TextAreaField, TextField, useToast } from '@/shared/ui'
 import { useConsumableItems } from '../hooks/useConsumableItems'
 import { useCreatePenConsumption, usePenHeadcount } from '../hooks/useInventory'
 import { formatQuantity, parseQuantity, useInventoryAccess } from '../lib/inventory'
+import { PenAnimalsList, PenReconcile } from './PenReconcile'
 import {
   CATEGORY_LABELS,
   PEN_CONSUMPTION_MAX_LINES,
@@ -49,7 +53,7 @@ export function PenConsumptionFormDialog({
       open={open}
       onClose={onClose}
       title="Consumo por corral"
-      description="Varios productos dados a un corral en una fecha. Cada uno sale del stock (primero lo que vence antes) y su costo se reparte entre los animales."
+      description="Varios productos dados a un corral en una fecha. Cada uno sale del stock (primero lo que vence antes) y su costo se reparte entre los animales según los días que estuvieron y su edad."
       size="lg"
       bare
     >
@@ -68,11 +72,21 @@ function PenConsumptionForm({
   onSaved?(id: string): void
 }) {
   const toast = useToast()
+  const { can } = useAuth()
+  const canMove = can(PERMISSIONS.ANIMALS_MOVE)
   const { seeCosts } = useInventoryAccess()
   const create = useCreatePenConsumption()
   const [locationId, setLocationId] = useState(draft?.locationId ?? '')
   const [date, setDate] = useState(todayIso())
   const [animals, setAnimals] = useState('')
+  // Cuadre del corral: animales que faltan (entran) o que ya no están (salen).
+  const [added, setAdded] = useState<AnimalSummary[]>([])
+  const [removed, setRemoved] = useState<Set<string>>(new Set())
+  const [destination, setDestination] = useState('')
+  const resetReconcile = () => {
+    setAdded([])
+    setRemoved(new Set())
+  }
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<Line[]>(() =>
     draft?.lines?.length ? draft.lines.map((l) => newLine(l.itemId, String(l.quantity).replace('.', ','))) : [newLine()],
@@ -92,6 +106,9 @@ function PenConsumptionForm({
   const typedAnimals = animals.trim() === '' ? null : Number(animals)
   const animalCount = typedAnimals ?? counted
   const validAnimals = animalCount !== null && Number.isInteger(animalCount) && animalCount >= 1
+  /** Comieron − cuenta el sistema: si no es 0, hay que cuadrar el corral. */
+  const diff = typedAnimals !== null && counted !== null && validAnimals ? typedAnimals - counted : 0
+  const locationName = locations.data?.find((l) => l.id === locationId)?.name ?? 'el corral'
 
   /** Cantidad válida de una línea, o null. */
   const quantityOf = (line: Line, item: InventoryItem | undefined) => {
@@ -122,7 +139,16 @@ function PenConsumptionForm({
       return setError('Animales: un número entero mayor a 0.')
     }
     if (!validAnimals) {
-      return setError('El corral no tiene animales registrados en esa fecha: indique cuántos animales comieron.')
+      return setError('El corral no tiene animales registrados en esa fecha: indique cuántos animales comieron y elíjalos.')
+    }
+    if (diff !== 0 && !canMove) {
+      return setError('Para registrar otra cantidad de animales hay que moverlos, y no tiene permiso para hacerlo.')
+    }
+    if (diff > 0 && added.length !== diff) {
+      return setError(`Elija ${diff === 1 ? 'el animal que falta' : `los ${diff} animales que faltan`} (lleva ${added.length}).`)
+    }
+    if (diff < 0 && removed.size !== -diff) {
+      return setError(`Marque ${diff === -1 ? 'el animal que ya no está' : `los ${-diff} animales que ya no están`} (lleva ${removed.size}).`)
     }
     const body: { itemId: string; quantity: number }[] = []
     for (const [i, line] of lines.entries()) {
@@ -142,12 +168,21 @@ function PenConsumptionForm({
         locationId,
         date,
         ...(typedAnimals !== null && { animalCount: typedAnimals }),
+        ...(diff > 0 && { addAnimalIds: added.map((a) => a.id) }),
+        ...(diff < 0 && { removeAnimalIds: [...removed], removedToLocationId: destination || null }),
         ...(notes.trim() && { notes: notes.trim() }),
         lines: body,
       },
       {
         onSuccess: (saved) => {
-          toast.show(`Consumo registrado: ${saved.products} producto(s) en ${saved.location.name}`)
+          const moved = [
+            saved.moved.added > 0 && `${saved.moved.added} animal(es) entraron al corral`,
+            saved.moved.removed > 0 && `${saved.moved.removed} salieron`,
+          ].filter(Boolean)
+          toast.show(
+            `Consumo registrado: ${saved.products} producto(s) en ${saved.location.name}${moved.length ? ` · ${moved.join(', ')}` : ''}`,
+          )
+          for (const warning of saved.moved.warnings) toast.show(warning)
           onDone()
           onSaved?.(saved.id)
         },
@@ -162,7 +197,15 @@ function PenConsumptionForm({
       <div className="dialog__body">
         {(error || create.isError) && <Alert tone="error">{error ?? getErrorMessage(create.error)}</Alert>}
         <div className="grid-2">
-          <SelectField label="Corral" required value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+          <SelectField
+            label="Corral"
+            required
+            value={locationId}
+            onChange={(e) => {
+              setLocationId(e.target.value)
+              resetReconcile()
+            }}
+          >
             <option value="">Elija el corral</option>
             {locations.data?.map((l) => (
               <option key={l.id} value={l.id}>
@@ -176,7 +219,10 @@ function PenConsumptionForm({
             required
             max={todayIso()}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              resetReconcile()
+            }}
           />
         </div>
         <TextField
@@ -185,16 +231,42 @@ function PenConsumptionForm({
           placeholder={counted !== null ? String(counted) : 'Elija el corral'}
           hint={
             !locationId
-              ? 'Se cuentan solos al elegir el corral; corríjalos si no coinciden.'
+              ? 'Se cuentan solos al elegir el corral; si no coinciden, escriba cuántos comieron.'
               : headcount.isPending
                 ? 'Contando…'
                 : counted !== null
-                  ? `El sistema cuenta ${counted} animal(es) en el corral el ${formatDate(date)}.${typedAnimals !== null ? ' Se usará el número escrito.' : ' Escriba otro número si no coincide.'}`
+                  ? `El sistema cuenta ${counted} animal(es) en el corral el ${formatDate(date)}.${typedAnimals === null ? ' Si no coincide, escriba cuántos comieron y elija cuáles.' : ''}`
                   : 'No se pudo contar: escriba cuántos animales comieron.'
           }
           value={animals}
           onChange={(e) => setAnimals(e.target.value.replace(/\D/g, ''))}
         />
+        {headcount.data && <PenAnimalsList present={headcount.data.present} />}
+        {headcount.data && (
+          <PenReconcile
+            locationId={locationId}
+            locationName={locationName}
+            date={date}
+            present={headcount.data.present}
+            diff={diff}
+            canMove={canMove}
+            added={added}
+            onAdd={(a) => setAdded((xs) => [...xs, a])}
+            onUnadd={(id) => setAdded((xs) => xs.filter((x) => x.id !== id))}
+            removed={removed}
+            onToggleRemoved={(id) =>
+              setRemoved((s) => {
+                const next = new Set(s)
+                if (next.has(id)) next.delete(id)
+                else next.add(id)
+                return next
+              })
+            }
+            destination={destination}
+            onDestination={setDestination}
+            locations={locations.data ?? []}
+          />
+        )}
 
         <div className="pen-lines">
           <div className="pen-lines__head">
@@ -237,7 +309,7 @@ function PenConsumptionForm({
                   hint={
                     item && q !== null
                       ? [
-                          validAnimals && `${formatQuantity(q / animalCount!, item.unit)} por animal`,
+                          validAnimals && `${formatQuantity(q / animalCount!, item.unit)} por animal (promedio)`,
                           seeCosts && item.averageCost != null && `≈ ${formatBs(q * item.averageCost)}`,
                         ]
                           .filter(Boolean)
@@ -279,10 +351,13 @@ function PenConsumptionForm({
             </span>
             {validAnimals && (
               <span>
-                Por animal <strong>{formatBs(estimate.total / animalCount!)}</strong>
+                Promedio por animal <strong>{formatBs(estimate.total / animalCount!)}</strong>
               </span>
             )}
-            <span className="muted small">Al costo promedio; se registra al costo de cada compra.</span>
+            <span className="muted small">
+              Al costo promedio; se registra al costo de cada compra. Cada animal paga según los días en el corral y
+              su edad (una cría come menos que un adulto).
+            </span>
           </div>
         )}
 

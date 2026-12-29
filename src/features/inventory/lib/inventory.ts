@@ -131,3 +131,7 @@ export function formatUnitCost(value: number): string {
   const decimals = dec.length <= 2 ? dec.padEnd(2, '0') : dec.slice(0, 4)
   return `Bs ${int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${decimals}`
 }
+
+/** «0,163 de adulto» (o «adulto»): lo que come un animal según su edad, en el consumo por corral. */
+export const formatFactor = (factor: number) =>
+  factor === 1 ? 'adulto' : `${factor.toLocaleString('es-BO', { maximumFractionDigits: 3 })} de adulto`

@@ -5,6 +5,7 @@ import { PERMISSIONS } from '@/shared/config/permissions'
 import { Button } from '@/shared/ui'
 import { HEALTH_ROUTES } from '../routes'
 import type { HealthAnimalContext } from './HealthRecordDialog'
+import { AnimalProtocolCard } from './AnimalProtocolCard'
 import { HealthRecordsTable } from './HealthRecordsTable'
 
 /** Pestaña "Sanidad" de la ficha del animal: su historial sanitario y de manejo. */
@@ -29,6 +30,7 @@ export function AnimalHealthPanel({ animal }: { animal: AnimalDetail }) {
           </Can>
         )}
       </div>
+      <AnimalProtocolCard animal={animal} />
       <HealthRecordsTable animal={context} />
     </section>
   )

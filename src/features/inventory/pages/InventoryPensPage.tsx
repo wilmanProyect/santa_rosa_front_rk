@@ -4,7 +4,8 @@ import { DateRange, StatTiles, validateDateRange } from '@/features/indicators'
 import { locationsApi, locationsKeys } from '@/features/locations'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate } from '@/shared/lib/format'
-import { Alert, Button, Icon, Pagination, SelectField, Spinner } from '@/shared/ui'
+import { Alert, Badge, Button, Icon, Pagination, SelectField, Spinner } from '@/shared/ui'
+import { AgeFactorsDialog } from '../components/AgeFactorsDialog'
 import { InventoryHeader } from '../components/InventoryHeader'
 import { PenConsumptionDialog } from '../components/PenConsumptionDialog'
 import { PenConsumptionFormDialog, type PenConsumptionDraft } from '../components/PenConsumptionFormDialog'
@@ -24,6 +25,7 @@ export function InventoryPensPage() {
   const [viewing, setViewing] = useState<string | null>(null)
   /** null: cerrado. */
   const [form, setForm] = useState<PenConsumptionDraft | null>(null)
+  const [factorsOpen, setFactorsOpen] = useState(false)
   const invalid = validateDateRange(from, to)
   const locations = useQuery({ queryKey: locationsKeys.list({}), queryFn: () => locationsApi.list({}) })
   const { data, isPending, isError, error, isFetching } = usePenConsumptions(
@@ -47,13 +49,18 @@ export function InventoryPensPage() {
     <div className="inventory">
       <InventoryHeader
         current="corrales"
-        description="Alimento, sales, medicamentos e insumos dados a cada corral: cuánto salió del stock y cuánto costó por animal. Elija un corral para ver lo acumulado por animal en el período."
+        description="Alimento, sales, medicamentos e insumos dados a cada corral: cuánto salió del stock y cuánto le tocó a cada animal, según los días que estuvo y su edad. El costo queda en la ficha de cada animal."
         actions={
-          access.move && (
-            <Button icon="plus" onClick={() => setForm({})}>
-              Registrar consumo por corral
+          <>
+            <Button variant="secondary" icon="baby" onClick={() => setFactorsOpen(true)}>
+              Consumo por edad
             </Button>
-          )
+            {access.move && (
+              <Button icon="plus" onClick={() => setForm({})}>
+                Registrar consumo por corral
+              </Button>
+            )}
+          </>
         }
       />
       <div className="toolbar">
@@ -83,7 +90,7 @@ export function InventoryPensPage() {
               : []),
             // Sumar el costo por animal de corrales distintos no dice nada: solo con un corral elegido.
             ...(access.seeCosts && locationId && totals.costPerAnimal !== undefined
-              ? [{ label: 'Costo por animal', value: formatBs(totals.costPerAnimal), detail: 'Acumulado en el período' }]
+              ? [{ label: 'Promedio por animal', value: formatBs(totals.costPerAnimal), detail: 'Acumulado en el período' }]
               : []),
           ]}
         />
@@ -102,7 +109,7 @@ export function InventoryPensPage() {
                   <th className="num">Animales</th>
                   <th>Productos</th>
                   {access.seeCosts && <th className="num">Costo</th>}
-                  {access.seeCosts && <th className="num">Por animal</th>}
+                  {access.seeCosts && <th className="num">Promedio por animal</th>}
                   <th className="table__actions" aria-label="Acciones" />
                 </tr>
               </thead>
@@ -138,6 +145,11 @@ export function InventoryPensPage() {
                       {p.productNames.slice(0, 3).join(', ')}
                       {p.products > 3 && <span className="muted"> y {p.products - 3} más</span>}
                       {p.notes && <div className="muted small">{p.notes}</div>}
+                      {p.allocatedShare === 0 && (
+                        <div title="En el período no había animales registrados en el corral">
+                          <Badge tone="warning">Sin repartir</Badge>
+                        </div>
+                      )}
                     </td>
                     {access.seeCosts && <td className="num nowrap">{p.totalCost !== undefined && formatBs(p.totalCost)}</td>}
                     {access.seeCosts && (
@@ -176,6 +188,7 @@ export function InventoryPensPage() {
           setForm(draft)
         }}
       />
+      <AgeFactorsDialog open={factorsOpen} canEdit={access.manage} onClose={() => setFactorsOpen(false)} />
       <PenConsumptionFormDialog
         open={form !== null}
         draft={form}

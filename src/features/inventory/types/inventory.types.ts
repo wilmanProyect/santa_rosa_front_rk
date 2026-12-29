@@ -5,6 +5,7 @@ import type {
   ProductCategory,
   ProductRequest,
 } from '@/features/health'
+import type { Species } from '@/features/animals'
 import type { EntityRef, PaginationParams } from '@/shared/types/api.types'
 
 export type InventoryCategory = 'FEED' | 'MEDICINE' | 'VET_SUPPLY' | 'TOOL' | 'EQUIPMENT'
@@ -385,6 +386,8 @@ export interface InventoryMovement {
   penConsumptionId?: string | null
   /** Parte de una elaboración (insumo que salió o lo elaborado): se anula desde allí. */
   productionId?: string | null
+  /** Dosis de una aplicación sanitaria: vuelve al stock al borrar el registro sanitario. */
+  healthRecordId?: string | null
   supplier: string | null
   documentNumber: string | null
   currency?: InventoryCurrency | null
@@ -578,8 +581,14 @@ export const PEN_CONSUMPTION_MAX_LINES = 30
 export interface PenConsumption {
   id: string
   date: string
+  /** Primer día que cubre: el siguiente al consumo anterior del corral (o el mismo día). */
+  periodFrom: string
   location: { id: string; name: string; type: string }
-  /** Animales que comieron: se usa para el costo por animal. */
+  /** Animales entre los que se repartió el costo. */
+  allocatedAnimals: number
+  /** 1 si se repartió todo; 0 si en el período no hubo animales que coman. */
+  allocatedShare: number
+  /** Animales que comieron, al registrar. */
   animalCount: number
   /** Los que el sistema contaba en el corral ese día. */
   countedAnimals: number
@@ -606,8 +615,24 @@ export interface PenConsumptionLine {
   batches: { batchId: string; batchNumber: string | null; expiresOn: string | null; quantity: number; unitCost?: number }[]
 }
 
+/** La parte de un animal en un consumo: días en el corral × su factor por edad. */
+export interface PenAllocation {
+  animal: { id: string; earTag: string | null; name: string | null; species: Species; birthDate: string | null }
+  days: number
+  /** Días × factor (un adulto suma 1 por día). */
+  points: number
+  share: number
+  cost?: number
+}
+
 export interface PenConsumptionDetail extends PenConsumption {
   lines: PenConsumptionLine[]
+  allocations: PenAllocation[]
+}
+
+/** Respuesta al registrar: también cuenta los animales movidos para cuadrar el corral. */
+export interface PenConsumptionCreated extends PenConsumptionDetail {
+  moved: { added: number; removed: number; warnings: string[] }
 }
 
 export interface PenConsumptionTotals {
@@ -636,16 +661,80 @@ export interface PenConsumptionFilters extends PaginationParams {
 export interface PenConsumptionInput {
   locationId: string
   date: string
-  /** Sin el campo: los animales que cuenta el sistema. */
+  /** Sin el campo: los animales que cuenta el sistema (más agregados, menos sacados). */
   animalCount?: number
+  /** Comieron y el sistema no los tenía en el corral: entran al corral en la fecha. */
+  addAnimalIds?: string[]
+  /** El sistema los tenía y ya no están: salen del corral en la fecha. */
+  removeAnimalIds?: string[]
+  /** Adónde van los sacados (null: sin corral). */
+  removedToLocationId?: string | null
   notes?: string
   lines: { itemId: string; quantity: number }[]
+}
+
+export interface PenAnimal {
+  id: string
+  earTag: string | null
+  name: string | null
+  species: Species
+  sex: string
+  birthDate: string | null
+  /** Consumo respecto de un adulto ese día (adulto = 1). */
+  factor: number
 }
 
 export interface PenHeadcount {
   location: { id: string; name: string; type: string }
   date: string
   animals: number
+  present: PenAnimal[]
+}
+
+/** Escalón de la tabla de consumo por edad: vale desde `fromDay` hasta el siguiente. */
+export interface AgeFactor {
+  id?: string
+  fromDay: number
+  factor: number
+  note: string | null
+}
+
+// ---------- Costo por animal ----------
+
+export interface AnimalCosts {
+  animal: { id: string; earTag: string | null; name: string | null; status: string; entryOrigin: string | null }
+  /** Desde que nació o entró a la cabaña. */
+  since: string | null
+  /** Hasta su salida, o hoy. */
+  until: string
+  days: number | null
+  purchase: { cost: number | null; applies: boolean }
+  health: {
+    cost: number
+    records: number
+    withoutCost: number
+    lines: { id: string; date: string; type: string; product: string | null; cost: number | null }[]
+  }
+  feed: {
+    cost: number
+    days: number
+    costPerDay: number | null
+    byMonth: { month: string; cost: number; days: number }[]
+    lines: {
+      id: string
+      date: string
+      periodFrom: string
+      location: { id: string; name: string }
+      days: number
+      points: number
+      share: number
+      totalCost: number
+      cost: number
+    }[]
+  }
+  total: number
+  costPerDay: number | null
+  sale: { saleId: string; number: number; soldOn: string; price: number; margin: number } | null
 }
 
 // ---------- Elaboración (balanceado y otras mezclas) ----------

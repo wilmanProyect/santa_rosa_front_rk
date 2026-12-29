@@ -7,6 +7,7 @@ import {
   HealthEventPage,
   HealthRecordsPage,
   HEALTH_ROUTES,
+  NewbornProtocolPage,
   VeterinaryProductsPage,
 } from '@/features/health'
 import {
@@ -123,6 +124,7 @@ export const router = createBrowserRouter([
             children: [
               { path: HEALTH_ROUTES.records, element: <HealthRecordsPage /> },
               { path: HEALTH_ROUTES.products, element: <VeterinaryProductsPage /> },
+              { path: HEALTH_ROUTES.protocol, element: <NewbornProtocolPage /> },
             ],
           },
           {

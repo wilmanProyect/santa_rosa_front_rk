@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { ANIMALS_ROUTES, animalLabel } from '@/features/animals'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate, formatDateTime } from '@/shared/lib/format'
-import { Alert, Button, ConfirmDialog, DataItem, Dialog, Spinner, TextAreaField, TextField, useToast } from '@/shared/ui'
+import { Alert, Button, ConfirmDialog, DataItem, Dialog, Spinner, TextAreaField, useToast } from '@/shared/ui'
 import { useDeletePenConsumption, usePenConsumption, useUpdatePenConsumption } from '../hooks/useInventory'
-import { formatQuantity, useInventoryAccess } from '../lib/inventory'
+import { formatFactor, formatQuantity, useInventoryAccess } from '../lib/inventory'
 import { CATEGORY_LABELS, type PenConsumptionDetail } from '../types/inventory.types'
 import type { PenConsumptionDraft } from './PenConsumptionFormDialog'
 
@@ -48,17 +50,12 @@ function Detail({
   const update = useUpdatePenConsumption()
   const remove = useDeletePenConsumption()
   const [editing, setEditing] = useState(false)
-  const [animals, setAnimals] = useState(String(pen.animalCount))
   const [notes, setNotes] = useState(pen.notes ?? '')
   const [confirm, setConfirm] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
 
   function save() {
-    const n = Number(animals)
-    if (!Number.isInteger(n) || n < 1) return setFormError('Animales: un número entero mayor a 0.')
-    setFormError(null)
     update.mutate(
-      { id: pen.id, animalCount: n, notes: notes.trim() || null },
+      { id: pen.id, notes: notes.trim() || null },
       {
         onSuccess: () => {
           toast.show('Consumo corregido')
@@ -74,19 +71,27 @@ function Detail({
         <DataItem label="Corral" value={pen.location.name} />
         <DataItem label="Fecha" value={formatDate(pen.date)} />
         <DataItem
+          label="Cubre"
+          value={
+            pen.periodFrom === pen.date
+              ? 'Ese día'
+              : `Del ${formatDate(pen.periodFrom)} al ${formatDate(pen.date)} (desde el consumo anterior del corral)`
+          }
+        />
+        <DataItem
           label="Animales"
           value={
             <>
-              <strong>{pen.animalCount}</strong>
+              <strong>{pen.animalCount}</strong> al registrar
               {pen.countedAnimals !== pen.animalCount && (
-                <div className="muted small">El sistema contaba {pen.countedAnimals}</div>
+                <div className="muted small">El sistema contaba {pen.countedAnimals}; se cuadró moviendo animales</div>
               )}
             </>
           }
         />
         {seeCosts && pen.totalCost !== undefined && <DataItem label="Costo total" value={<strong>{formatBs(pen.totalCost)}</strong>} />}
         {seeCosts && pen.costPerAnimal !== undefined && (
-          <DataItem label="Costo por animal" value={<strong>{formatBs(pen.costPerAnimal)}</strong>} />
+          <DataItem label="Promedio por animal" value={<strong>{formatBs(pen.costPerAnimal)}</strong>} />
         )}
         <DataItem
           label="Registrado"
@@ -101,9 +106,9 @@ function Detail({
             <tr>
               <th>Producto</th>
               <th className="num">Cantidad</th>
-              <th className="num">Por animal</th>
+              <th className="num">Promedio por animal</th>
               {seeCosts && <th className="num">Costo</th>}
-              {seeCosts && <th className="num">Costo por animal</th>}
+              {seeCosts && <th className="num">Costo promedio</th>}
             </tr>
           </thead>
           <tbody>
@@ -140,16 +145,54 @@ function Detail({
         </table>
       </div>
 
+      <section className="stack stack--sm">
+        <div>
+          <strong>Reparto por animal</strong>
+          <p className="muted small m-0">
+            Cada animal suma su factor por edad por cada día que estuvo en el corral (un adulto, 1 por día). Si se
+            corrige un movimiento o una fecha de nacimiento, el reparto se rehace solo.
+          </p>
+        </div>
+        {pen.allocatedShare === 0 ? (
+          <Alert tone="error">
+            En ese período no había animales registrados en el corral (o solo crías que aún no comen): el costo no se
+            cargó a ningún animal. Ubique los animales con la fecha en que entraron y se repartirá solo.
+          </Alert>
+        ) : (
+          <div className="table-wrap table-wrap--flush">
+            <table className="table pen-allocations">
+              <thead>
+                <tr>
+                  <th>Animal</th>
+                  <th className="num">Días</th>
+                  <th className="num">Come</th>
+                  <th className="num">Parte</th>
+                  {seeCosts && <th className="num">Costo</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {pen.allocations.map((a) => (
+                  <tr key={a.animal.id}>
+                    <td>
+                      <Link to={ANIMALS_ROUTES.detail(a.animal.id)}>{animalLabel({ ...a.animal, isExternal: false })}</Link>
+                    </td>
+                    <td className="num">{a.days}</td>
+                    <td className="num nowrap">
+                      {a.days > 0 ? formatFactor(Math.round((a.points / a.days) * 1000) / 1000) : '—'}
+                    </td>
+                    <td className="num">{(a.share * 100).toLocaleString('es-BO', { maximumFractionDigits: 1 })} %</td>
+                    {seeCosts && <td className="num nowrap">{a.cost !== undefined && formatBs(a.cost)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       {editing && (
         <div className="stack stack--sm">
-          {(formError || update.isError) && <Alert tone="error">{formError ?? getErrorMessage(update.error)}</Alert>}
-          <TextField
-            label="Animales que comieron"
-            inputMode="numeric"
-            hint={`El sistema contaba ${pen.countedAnimals}. Cambia el costo por animal; los productos no cambian.`}
-            value={animals}
-            onChange={(e) => setAnimals(e.target.value.replace(/\D/g, ''))}
-          />
+          {update.isError && <Alert tone="error">{getErrorMessage(update.error)}</Alert>}
           <TextAreaField label="Observaciones" maxLength={500} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div className="row">
             <Button size="sm" loading={update.isPending} onClick={save}>
@@ -177,7 +220,7 @@ function Detail({
             Repetir
           </Button>
           <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>
-            Corregir animales
+            Observaciones
           </Button>
           <Button
             variant="ghost"
@@ -194,6 +237,7 @@ function Detail({
       {move && (
         <p className="muted small">
           Si un producto o una cantidad están mal, anule el registro (el stock vuelve a sus compras) y regístrelo de nuevo.
+          Si los animales no eran esos, corrija sus movimientos (con fecha) desde su ficha o Ubicaciones.
         </p>
       )}
 

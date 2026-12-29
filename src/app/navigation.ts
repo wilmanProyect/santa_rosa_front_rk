@@ -20,10 +20,10 @@ import type { IconName } from '@/shared/ui/Icon'
 export const NAV_GROUP_ICONS: Record<string, IconName> = {
   Ganado: 'animal',
   Sanidad: 'shield',
-  Reproducción: 'heart',
+  Producción: 'heart',
   Comercialización: 'cart',
   Inventario: 'box',
-  Análisis: 'chart',
+  Dashboard: 'chart',
   Administración: 'settings',
 }
 
@@ -89,6 +89,14 @@ export const NAVIGATION: NavItem[] = [
     permissions: [PERMISSIONS.HEALTH_READ],
   },
   {
+    to: HEALTH_ROUTES.protocol,
+    label: 'Protocolo de crías',
+    description: 'Selenio, vitaminas, desparasitación y destete de cada recién nacido según sus días.',
+    icon: 'baby',
+    group: 'Sanidad',
+    permissions: [PERMISSIONS.HEALTH_READ],
+  },
+  {
     to: HEALTH_ROUTES.products,
     label: 'Productos veterinarios',
     description: 'Catálogo de productos y sus días de retiro.',
@@ -101,7 +109,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Montas',
     description: 'Montas, inseminaciones y diagnósticos de preñez.',
     icon: 'heart',
-    group: 'Reproducción',
+    group: 'Producción',
     permissions: [PERMISSIONS.REPRODUCTION_READ],
   },
   {
@@ -109,7 +117,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Partos',
     description: 'Partos y crías, incluidos los históricos.',
     icon: 'calendar',
-    group: 'Reproducción',
+    group: 'Producción',
     permissions: [PERMISSIONS.REPRODUCTION_READ],
   },
   {
@@ -117,7 +125,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Indicadores',
     description: 'Fertilidad, prolificidad, partos múltiples e intervalo entre partos.',
     icon: 'chart',
-    group: 'Reproducción',
+    group: 'Producción',
     permissions: [PERMISSIONS.REPRODUCTION_READ],
   },
   {
@@ -183,7 +191,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Indicadores',
     description: 'Rebaño, evolución del inventario, crecimiento, mortalidad y costos sanitarios.',
     icon: 'chart',
-    group: 'Análisis',
+    group: 'Dashboard',
     permissions: [PERMISSIONS.INDICATORS_READ, PERMISSIONS.ANIMALS_READ],
   },
   {

@@ -12,13 +12,15 @@ export type NotificationType =
   | 'QUARANTINE_DONE'
   /** Cuota de un plan de pagos a 3 días, el día del vencimiento y vencida. Lleva a la venta. */
   | 'INSTALLMENT_DUE'
+  /** Crías con pasos del protocolo de recién nacidos para hoy o atrasados. Lleva a los pendientes. */
+  | 'NEWBORN_PROTOCOL_DUE'
 
 export interface NotificationTarget {
-  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP' | 'SALE'
+  type: 'BREEDING_SERVICE' | 'CONTROLS' | 'LOCATION' | 'ANIMAL_GROUP' | 'SALE' | 'NEWBORN_PROTOCOL'
   /** Id de la monta (BREEDING_SERVICE), de la ubicación (LOCATION), del lote (ANIMAL_GROUP) o de la venta (SALE). */
   id: string | null
-  /** Tipo de control (CONTROLS). */
-  filter: ControlType | null
+  /** Tipo de control (CONTROLS) o estado de los pendientes (NEWBORN_PROTOCOL: OVERDUE, TODAY). */
+  filter: ControlType | 'OVERDUE' | 'TODAY' | null
 }
 
 export interface AppNotification {

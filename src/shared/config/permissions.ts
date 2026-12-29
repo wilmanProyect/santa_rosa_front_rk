@@ -40,6 +40,7 @@ export const PERMISSIONS = {
   HEALTH_READ: 'health:read',
   HEALTH_WRITE: 'health:write',
   HEALTH_OVERRIDE_WITHDRAWAL: 'health:override-withdrawal',
+  HEALTH_PROTOCOL: 'health:protocol',
   VETERINARY_PRODUCTS_MANAGE: 'veterinary-products:manage',
 
   REPRODUCTION_READ: 'reproduction:read',

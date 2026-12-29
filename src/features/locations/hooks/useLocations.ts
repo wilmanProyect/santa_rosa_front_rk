@@ -79,6 +79,8 @@ function useInvalidateHerd() {
       queryClient.invalidateQueries({ queryKey: animalGroupsKeys.all }),
       queryClient.invalidateQueries({ queryKey: movementsKeys.all }),
       queryClient.invalidateQueries({ queryKey: animalsKeys.all }),
+      // El reparto del consumo por corral (y el costo de cada animal) depende de dónde estuvo.
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
     ])
 }
 

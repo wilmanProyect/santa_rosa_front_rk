@@ -5,4 +5,7 @@ export const HEALTH_ROUTES = {
   event: '/sanidad/evento',
   eventFor: (animalId: string) => `/sanidad/evento?animal=${animalId}`,
   products: '/productos-veterinarios',
+  /** Protocolo de recién nacidos. `estado` filtra los pendientes (OVERDUE, TODAY, UPCOMING). */
+  protocol: '/sanidad/protocolo-crias',
+  protocolPending: (status?: string) => `/sanidad/protocolo-crias${status ? `?estado=${status}` : ''}`,
 } as const

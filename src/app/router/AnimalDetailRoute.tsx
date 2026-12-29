@@ -4,6 +4,7 @@ import { AnimalActivityTimeline } from '@/features/audit'
 import { useAuth } from '@/features/auth'
 import { AnimalJustificationsCard } from '@/features/controls'
 import { AnimalHealthPanel } from '@/features/health'
+import { AnimalCostsPanel } from '@/features/inventory'
 import { MoveAnimalButton, MovementsPanel, PlacementSummary } from '@/features/locations'
 import { AnimalReproductionPanel } from '@/features/reproduction'
 import {
@@ -42,6 +43,15 @@ const MOVEMENTS_TAB: AnimalExtraTab = {
   visible: (animal) => !animal.isExternal,
 }
 
+/** Pestaña "Costos": compra + sanidad + alimento repartido del consumo por corral (feature `inventory`). */
+const COSTS_TAB: AnimalExtraTab = {
+  id: 'costos',
+  label: 'Costos',
+  icon: 'dollar',
+  render: (animal) => <AnimalCostsPanel animal={animal} />,
+  visible: (animal) => !animal.isExternal,
+}
+
 /** Pestaña "Historial de cambios": el registro de actividad del animal (feature `audit`). */
 const HISTORY_TAB: AnimalExtraTab = {
   id: 'historial',
@@ -64,6 +74,7 @@ export function AnimalDetailRoute() {
     ...(can(PERMISSIONS.HEALTH_READ) ? [HEALTH_TAB] : []),
     MOVEMENTS_TAB,
     ...(can(PERMISSIONS.REPRODUCTION_READ) ? [REPRODUCTION_TAB] : []),
+    ...(can(PERMISSIONS.INVENTORY_READ_COSTS) ? [COSTS_TAB] : []),
     ...(can(PERMISSIONS.AUDIT_READ) ? [HISTORY_TAB] : []),
   ]
   return (
