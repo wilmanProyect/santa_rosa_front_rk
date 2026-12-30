@@ -143,7 +143,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
   return (
     <div className="inventory">
       <PageHeader
-        eyebrow={<BackLink to={INVENTORY_ROUTES.list}>Inventario</BackLink>}
+        eyebrow={<BackLink to={INVENTORY_ROUTES.category(item.category)}>{CATEGORY_LABELS[item.category]}</BackLink>}
         title={
           <span>
             {item.name}
@@ -667,7 +667,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
           removeItem.mutate(item.id, {
             onSuccess: () => {
               toast.show('Artículo eliminado')
-              navigate(INVENTORY_ROUTES.list)
+              navigate(INVENTORY_ROUTES.category(item.category))
             },
           })
         }

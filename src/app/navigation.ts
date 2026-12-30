@@ -5,7 +5,7 @@ import { BACKUPS_ROUTES } from '@/features/backups'
 import { CONTROLS_ROUTES } from '@/features/controls'
 import { HEALTH_ROUTES } from '@/features/health'
 import { INDICATORS_ROUTES } from '@/features/indicators'
-import { INVENTORY_ROUTES } from '@/features/inventory'
+import { INVENTORY_ROUTES, INVENTORY_CATEGORY_LABELS } from '@/features/inventory'
 import { LOCATIONS_ROUTES } from '@/features/locations'
 import { REPRODUCTION_ROUTES } from '@/features/reproduction'
 import { REVIEWS_ROUTES } from '@/features/reviews'
@@ -179,13 +179,32 @@ export const NAVIGATION: NavItem[] = [
   },
   {
     to: INVENTORY_ROUTES.list,
-    label: 'Inventario',
-    description: 'Alimentos, medicamentos, herramientas y equipos: existencias, compras, consumos y costos.',
+    label: 'Todo el inventario',
+    description: 'Resumen y avisos de todos los rubros; movimientos, consumo por corral, elaboración y costos.',
     icon: 'box',
     group: 'Inventario',
     alsoActiveOn: [INVENTORY_ROUTES.movements, INVENTORY_ROUTES.costs, '/inventario/articulos'],
     permissions: [PERMISSIONS.INVENTORY_READ],
   },
+  // Cada rubro es un inventario aparte.
+  ...(
+    [
+      ['FEED', 'wheat', 'Alimentos, sales y balanceados: stock, compras y vencimientos.'],
+      ['MEDICINE', 'syringe', 'Vacunas, antiparasitarios y demás medicamentos, con sus lotes.'],
+      ['VET_SUPPLY', 'flask', 'Jeringas, agujas, guantes y demás insumos veterinarios.'],
+      ['TOOL', 'wrench', 'Herramientas: estado, responsable y revisiones.'],
+      ['EQUIPMENT', 'scale', 'Equipos: estado, responsable, n.º de serie y revisiones.'],
+    ] as const
+  ).map(
+    ([category, icon, description]): NavItem => ({
+      to: INVENTORY_ROUTES.category(category),
+      label: INVENTORY_CATEGORY_LABELS[category],
+      description,
+      icon,
+      group: 'Inventario',
+      permissions: [PERMISSIONS.INVENTORY_READ],
+    }),
+  ),
   {
     to: INDICATORS_ROUTES.dashboard,
     label: 'Indicadores',

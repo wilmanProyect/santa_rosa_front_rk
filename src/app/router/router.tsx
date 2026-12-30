@@ -27,6 +27,7 @@ import {
   InventoryPensPage,
   InventoryProductionPage,
   InventoryPage,
+  INVENTORY_CATEGORIES,
   INVENTORY_ROUTES,
 } from '@/features/inventory'
 import {
@@ -196,6 +197,11 @@ export const router = createBrowserRouter([
             element: <RequirePermission permissions={[PERMISSIONS.INVENTORY_READ]} />,
             children: [
               { path: INVENTORY_ROUTES.list, element: <InventoryPage /> },
+              // Un inventario por rubro; `key` reinicia los filtros al cambiar de rubro.
+              ...INVENTORY_CATEGORIES.map((category) => ({
+                path: INVENTORY_ROUTES.category(category),
+                element: <InventoryPage key={category} category={category} />,
+              })),
               { path: INVENTORY_ROUTES.detailPattern, element: <InventoryItemPage /> },
               { path: INVENTORY_ROUTES.movements, element: <InventoryMovementsPage /> },
               { path: INVENTORY_ROUTES.pens, element: <InventoryPensPage /> },

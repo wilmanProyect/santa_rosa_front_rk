@@ -17,10 +17,13 @@ const PATHS: Record<Section, string> = {
 /** Encabezado común del inventario, con las pestañas que llevan de una sección a otra. */
 export function InventoryHeader({
   current,
+  title = 'Inventario',
   description,
   actions,
 }: {
   current: Section
+  /** Con un rubro elegido, su nombre (p. ej. «Alimentos»). */
+  title?: string
   description: ReactNode
   actions?: ReactNode
 }) {
@@ -35,7 +38,7 @@ export function InventoryHeader({
   ]
   return (
     <>
-      <PageHeader eyebrow="Inventario" title="Inventario" description={description} actions={actions} />
+      <PageHeader eyebrow="Inventario" title={title} description={description} actions={actions} />
       <Tabs label="Inventario" tabs={tabs} value={current} onChange={(next) => navigate(PATHS[next])} />
     </>
   )

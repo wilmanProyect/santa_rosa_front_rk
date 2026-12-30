@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { StatTiles } from '@/features/indicators'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate } from '@/shared/lib/format'
-import { Alert, Button, Icon, Pagination, SelectField, Spinner, Tabs, TextField } from '@/shared/ui'
+import { Alert, Button, Icon, Pagination, SelectField, Spinner, TextField } from '@/shared/ui'
 import { InventoryHeader } from '../components/InventoryHeader'
 import { ItemBadges } from '../components/ItemBadges'
 import { ItemFormDialog } from '../components/ItemFormDialog'
@@ -12,7 +12,6 @@ import { PRODUCT_CATEGORY_LABELS, type ProductCategory } from '@/features/health
 import { conditionSummary, formatQuantity, healthSummary, useInventoryAccess } from '../lib/inventory'
 import { INVENTORY_ROUTES } from '../routes'
 import {
-  CATEGORIES,
   CATEGORY_LABELS,
   CONDITION_LABELS,
   CONDITIONS,
@@ -34,10 +33,23 @@ type CategoryTab = InventoryCategory | 'ALL'
 /** Pestañas con herramientas o equipos: se filtran por estado. */
 const ASSET_TABS: ReadonlySet<CategoryTab> = new Set(['VET_SUPPLY', 'TOOL', 'EQUIPMENT'])
 
-export function InventoryPage() {
+/** Descripción de cada rubro en su página. */
+const CATEGORY_DESCRIPTIONS: Record<InventoryCategory, string> = {
+  FEED: 'Alimentos, sales y balanceados: cuánto hay, cuánto vale, qué vence y qué hay que reponer.',
+  MEDICINE: 'Vacunas, antiparasitarios, antibióticos y demás medicamentos, con sus lotes y vencimientos.',
+  VET_SUPPLY: 'Jeringas, agujas, guantes y demás insumos veterinarios, consumibles y durables.',
+  TOOL: 'Herramientas: estado, responsable, fotos y revisión periódica.',
+  EQUIPMENT: 'Equipos: estado, responsable, n.º de serie, fotos y revisión periódica.',
+}
+
+/**
+ * Existencias. Sin `category` es todo el inventario (con el resumen y los avisos); con un rubro,
+ * ese inventario solo (cada rubro tiene su ítem en el menú).
+ */
+export function InventoryPage({ category: fixed }: { category?: InventoryCategory } = {}) {
   const navigate = useNavigate()
   const access = useInventoryAccess()
-  const [category, setCategory] = useState<CategoryTab>('ALL')
+  const category: CategoryTab = fixed ?? 'ALL'
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<InventoryStatusFilter>('ACTIVE')
   const [alert, setAlert] = useState<InventoryAlert | ''>('')
@@ -69,7 +81,6 @@ export function InventoryPage() {
   const cols = access.seeCosts ? 6 : 5
 
   function showAlert(next: InventoryAlert) {
-    setCategory('ALL')
     setStatus('ACTIVE')
     setSearch('')
     setAlert(next)
@@ -80,7 +91,12 @@ export function InventoryPage() {
     <div className="inventory indicators">
       <InventoryHeader
         current="existencias"
-        description="Alimentos, sanidad (medicamentos e insumos veterinarios), herramientas y equipos: cuánto hay, cuánto vale y qué hay que reponer. El stock cambia solo con compras, consumos, ajustes y bajas."
+        title={fixed ? CATEGORY_LABELS[fixed] : 'Inventario'}
+        description={
+          fixed
+            ? CATEGORY_DESCRIPTIONS[fixed]
+            : 'Alimentos, sanidad (medicamentos e insumos veterinarios), herramientas y equipos: cuánto hay, cuánto vale y qué hay que reponer. Cada rubro tiene su inventario en el menú. El stock cambia solo con compras, consumos, ajustes y bajas.'
+        }
         actions={
           access.manage && (
             <Button icon="plus" onClick={() => setFormOpen(true)}>
@@ -91,24 +107,11 @@ export function InventoryPage() {
       />
 
       <div className="stack">
-        {summary.isError && <Alert tone="error">{getErrorMessage(summary.error)}</Alert>}
-        {summary.data && <SummaryView summary={summary.data} seeCosts={access.seeCosts} onAlert={showAlert} />}
+        {!fixed && summary.isError && <Alert tone="error">{getErrorMessage(summary.error)}</Alert>}
+        {!fixed && summary.data && (
+          <SummaryView summary={summary.data} seeCosts={access.seeCosts} onAlert={showAlert} />
+        )}
 
-        <Tabs
-          label="Rubro"
-          tabs={[
-            { id: 'ALL' as CategoryTab, label: 'Todos' },
-            ...CATEGORIES.map((c) => ({ id: c as CategoryTab, label: CATEGORY_LABELS[c] })),
-          ]}
-          value={category}
-          onChange={(next) => {
-            setCategory(next)
-            setProductCategory('')
-            setSupplyType('')
-            setCondition('')
-            setPage(1)
-          }}
-        />
         <div className="toolbar" style={{ marginBottom: 0 }}>
           <TextField
             label="Buscar"
