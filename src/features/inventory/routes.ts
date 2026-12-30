@@ -7,6 +7,7 @@ export const INVENTORY_CATEGORY_SLUGS: Record<InventoryCategory, string> = {
   VET_SUPPLY: 'insumos-veterinarios',
   TOOL: 'herramientas',
   EQUIPMENT: 'equipos',
+  OTHER: 'otros-bienes',
 }
 
 export const INVENTORY_ROUTES = {

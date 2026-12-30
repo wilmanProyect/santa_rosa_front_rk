@@ -312,3 +312,9 @@
   color: var(--color-muted);
   font-size: 0.9rem;
 }
+
+/* Bienes de un pago en especie, en la lista de pagos */
+.pay-goods__list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

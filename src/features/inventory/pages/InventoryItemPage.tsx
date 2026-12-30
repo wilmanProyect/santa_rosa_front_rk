@@ -7,7 +7,7 @@ import {
   PRODUCT_CATEGORY_LABELS,
   ROUTE_LABELS,
 } from '@/features/health'
-import { formatMoney, formatRate } from '@/features/sales'
+import { formatMoney, formatRate, SALES_ROUTES } from '@/features/sales'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate, formatDateTime } from '@/shared/lib/format'
 import { openPdf } from '@/shared/lib/open-pdf'
@@ -358,7 +358,15 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                           </Link>
                         </div>
                       )}
-                      {(b.supplier || b.documentNumber) && (
+                      {b.salePayment && (
+                        <div className="small">
+                          <Link to={SALES_ROUTES.detail(b.salePayment.saleId)} title="Se anula anulando el pago">
+                            Pago de la venta N.º {b.salePayment.saleNumber}
+                          </Link>
+                          <div className="muted">{b.salePayment.customer}</div>
+                        </div>
+                      )}
+                      {!b.salePayment && (b.supplier || b.documentNumber) && (
                         <div className="muted small">
                           {[b.supplier, b.documentNumber && `Fact. ${b.documentNumber}`].filter(Boolean).join(' · ')}
                         </div>
@@ -438,7 +446,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                     {batchActions && (
                       <td className="table__actions">
                         <span className="row">
-                          {access.purchase && !b.productionId && (
+                          {access.purchase && !b.productionId && !b.salePayment && (
                             <button
                               type="button"
                               className="icon-btn"
@@ -449,7 +457,7 @@ function ItemView({ item }: { item: InventoryItemDetail }) {
                               <Icon name="edit" />
                             </button>
                           )}
-                          {access.purchase && b.movements === 0 && !b.productionId && (
+                          {access.purchase && b.movements === 0 && !b.productionId && !b.salePayment && (
                             <button
                               type="button"
                               className="icon-btn icon-btn--danger"

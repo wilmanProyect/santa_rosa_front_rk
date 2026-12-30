@@ -23,7 +23,7 @@ import {
   type CommissionDraft,
 } from '../lib/commission'
 import { equalInstallments, MAX_INSTALLMENTS, planDue, planInterest } from '../lib/credit-plan'
-import { emptyPaymentMeta, paymentMetaBody, paymentMetaProblem } from '../lib/payment-meta'
+import { emptyPaymentMeta, inKindAmount, paymentMetaBody, paymentMetaProblem } from '../lib/payment-meta'
 import { useSalesAccess } from '../lib/permissions'
 import { parsePercent, parseReturnTerms, returnTermsDraft, type ReturnTermsDraft } from '../lib/return-terms'
 import {
@@ -160,6 +160,8 @@ function NewSaleForm({
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(access.collect ? 'FULL' : 'LATER')
   const [partial, setPartial] = useState('')
   const [payment, setPayment] = useState(emptyPaymentMeta)
+  /** Fecha prevista de pago del saldo (opcional; sin crédito). */
+  const [dueOn, setDueOn] = useState('')
   const [planKind, setPlanKind] = useState<PlanKind>('EQUAL')
   const [count, setCount] = useState('6')
   const [frequency, setFrequency] = useState<InstallmentFrequency>('MONTHLY')
@@ -203,8 +205,13 @@ function NewSaleForm({
   const subtotal = sumAmounts(prices.map((p) => p ?? 0))
   const discountValue = discount.trim() ? parsePrice(discount) : 0
   const total = subtract(subtotal, discountValue ?? 0)
-  const paid = paymentMode === 'FULL' ? total : paymentMode === 'LATER' ? 0 : (parseAmount(partial) ?? 0)
+  /** En especie, lo que paga es la suma de los bienes. */
+  const goodsValue = paymentMode === 'LATER' ? null : inKindAmount(payment)
+  const paid =
+    paymentMode === 'LATER' ? 0 : (goodsValue ?? (paymentMode === 'FULL' ? total : (parseAmount(partial) ?? 0)))
   const balance = subtract(total, paid)
+  /** Queda saldo sin plan de pagos: se puede anotar cuándo se espera cobrarlo. */
+  const showDueOn = (paymentMode === 'PART' || paymentMode === 'LATER') && !credit
   const earliest = lines
     .map((l) => l.animal.birthDate)
     .filter(Boolean)
@@ -303,19 +310,22 @@ function NewSaleForm({
     }
     if (discountValue === null) return 'Descuento: escriba un monto con hasta 2 decimales, o déjelo vacío.'
     if (total <= 0) return 'El descuento debe ser menor que el subtotal.'
+    if (paymentMode !== 'LATER') {
+      const problem = paymentMetaProblem(payment)
+      if (problem) return problem
+    }
+    if (goodsValue !== null && paymentMode === 'FULL' && goodsValue !== total)
+      return `Los bienes suman ${money(goodsValue)} y el total es ${money(total)}: ${goodsValue < total ? 'si el resto lo paga después, elija «Paga una parte»' : 'el pago no puede ser mayor que el total'}.`
     if (paymentMode === 'PART' || credit) {
       const what = credit ? 'Pago inicial' : 'Pago'
-      const amount = parseAmount(partial)
+      const amount = goodsValue ?? parseAmount(partial)
       if (amount === null) return `${what}: escriba ${AMOUNT_ERROR}.`
       if (amount >= total)
         return credit
           ? 'El pago inicial debe ser menor que el total: si paga todo, no hace falta un plan de pagos.'
           : 'El pago parcial debe ser menor que el total. Si paga todo, elija «Paga todo».'
     }
-    if (paymentMode !== 'LATER') {
-      const problem = paymentMetaProblem(payment)
-      if (problem) return problem
-    }
+    if (showDueOn && dueOn && dueOn < soldOn) return 'La fecha prevista de pago no puede ser anterior a la venta.'
     if (credit) {
       const problem = planProblem()
       if (problem) return problem
@@ -365,6 +375,7 @@ function NewSaleForm({
         payment: paymentMode === 'LATER' ? undefined : { amount: paid, currency, ...paymentMetaBody(payment) },
         paymentPlan: paymentPlan(),
         returnTerms: terms ?? undefined,
+        dueOn: showDueOn && dueOn ? dueOn : undefined,
       },
       {
         onSuccess: ({ sale, warnings }) =>
@@ -602,7 +613,7 @@ function NewSaleForm({
               </p>
             )}
             <div className="grid-2">
-              {(paymentMode === 'PART' || credit) && (
+              {(paymentMode === 'PART' || credit) && goodsValue === null && (
                 <TextField
                   label={`${credit ? 'Pago inicial' : 'Monto que paga'} (${CURRENCY_SYMBOLS[currency]})`}
                   required
@@ -612,7 +623,20 @@ function NewSaleForm({
                   onChange={(e) => setPartial(e.target.value)}
                 />
               )}
-              {paymentMode !== 'LATER' && <PaymentFields value={payment} onChange={setPayment} />}
+              {paymentMode !== 'LATER' && <PaymentFields value={payment} onChange={setPayment} currency={currency} />}
+              {goodsValue !== null && paymentMode !== 'FULL' && balance > 0 && (
+                <p className="m-0 muted small span-2">Saldo después de los bienes: {money(balance)}</p>
+              )}
+              {showDueOn && (
+                <TextField
+                  label="Fecha prevista de pago"
+                  type="date"
+                  min={soldOn}
+                  hint="Opcional: si no hay una fecha definida, déjela vacía. Se puede indicar o cambiar después."
+                  value={dueOn}
+                  onChange={(e) => setDueOn(e.target.value)}
+                />
+              )}
             </div>
           </div>
         </section>

@@ -1,3 +1,4 @@
+import type { InventoryCategory, InventoryUnit, PaymentGoodInput, PurchaseUnit } from '@/features/inventory'
 import type {
   AgeClassification,
   GeneticCategory,
@@ -18,7 +19,8 @@ export type CustomerType = 'PERSON' | 'FARM'
 export type CustomerDocumentType = 'CI' | 'NIT' | 'OTHER'
 export type CommissionType = 'PERCENT' | 'FIXED'
 export type SaleChannel = 'DIRECT' | 'FAIR' | 'AUCTION'
-export type PaymentMethod = 'CASH' | 'TRANSFER' | 'QR' | 'CHECK' | 'OTHER'
+/** `IN_KIND`: en especie (productos, terrenos u otros bienes que entran al inventario). */
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'QR' | 'CHECK' | 'OTHER' | 'IN_KIND'
 export type CollectionStatus = 'PENDING' | 'PARTIAL' | 'PAID'
 export type SaleStatus = 'CONFIRMED' | 'CANCELLED'
 export type ReservationStatus = 'ACTIVE' | 'FULFILLED' | 'CANCELLED' | 'EXPIRED'
@@ -85,6 +87,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   QR: 'Pago por QR',
   CHECK: 'Cheque',
   OTHER: 'Otro',
+  IN_KIND: 'En especie (productos, terrenos u otros bienes)',
 }
 export const RESERVATION_STATUS_LABELS: Record<ReservationStatus, string> = {
   ACTIVE: 'Activa',
@@ -327,6 +330,8 @@ export interface SalePayment {
   reference: string | null
   notes: string | null
   proof: { fileName: string; mimeType: string; sizeBytes: number } | null
+  /** Pago en especie: lo que entregó el cliente (entró al inventario; sale si se anula el pago). */
+  goods: PaymentGood[] | null
   voidedAt: string | null
   voidReason: string | null
   createdAt: string
@@ -414,6 +419,21 @@ export interface RefundInput {
 
 export interface PaymentInput extends RefundInput {
   discount?: number
+  /** Solo y obligatorio en pago en especie; `amount` es la suma de sus valores. */
+  goods?: PaymentGoodInput[]
+}
+
+/** Bien entregado en un pago en especie, como quedó en el pago. */
+export interface PaymentGood {
+  name: string
+  category: InventoryCategory
+  purchaseQuantity: number
+  purchaseUnit: PurchaseUnit
+  kgPerUnit: number | null
+  quantity: number
+  unit: InventoryUnit
+  /** En la moneda del pago. Ausente sin permiso para ver montos. */
+  value?: number
 }
 
 export interface PaymentPlanInput {
@@ -457,6 +477,8 @@ export interface CreateSaleInput {
   commission?: Commission
   paymentPlan?: PaymentPlanInput
   returnTerms?: ReturnTermsInput
+  /** Fecha prevista de pago del saldo (opcional; no en crédito). */
+  dueOn?: string
 }
 
 /** `warnings`: avisos que no impidieron guardar (p. ej. período de retiro). */
@@ -465,10 +487,13 @@ export interface CreateSaleResult {
   warnings: string[]
 }
 
+/** Sin el campo, no cambia. */
 export interface UpdateSaleInput {
-  notes: string | null
+  notes?: string | null
   /** null: sin plazo de devolución. */
-  returnTerms: ReturnTermsInput | null
+  returnTerms?: ReturnTermsInput | null
+  /** Fecha prevista de pago (no en crédito); null la quita, sin el campo no cambia. */
+  dueOn?: string | null
 }
 
 // ---------- Reportes ----------

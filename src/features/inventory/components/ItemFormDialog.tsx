@@ -42,6 +42,7 @@ const DEFAULT_UNIT: Record<InventoryCategory, InventoryUnit> = {
   VET_SUPPLY: 'UNIT',
   TOOL: 'UNIT',
   EQUIPMENT: 'UNIT',
+  OTHER: 'UNIT',
 }
 
 const PLACEHOLDERS: Record<InventoryCategory, string> = {
@@ -50,6 +51,7 @@ const PLACEHOLDERS: Record<InventoryCategory, string> = {
   VET_SUPPLY: 'Ej. Jeringa descartable 10 ml',
   TOOL: 'Ej. Tijera de esquila',
   EQUIPMENT: 'Ej. Balanza digital',
+  OTHER: 'Ej. Terreno en Warnes, lote 12',
 }
 
 /** Ejemplos de uso de herramientas y equipos. */
@@ -57,6 +59,7 @@ const PURPOSE_PLACEHOLDERS: Partial<Record<InventoryCategory, string>> = {
   VET_SUPPLY: 'Ej. Tomar la temperatura en la revisión sanitaria',
   TOOL: 'Ej. Esquila de ovinos y caprinos',
   EQUIPMENT: 'Ej. Pesaje mensual de corderos y cabritos',
+  OTHER: 'Ej. Pastoreo y siembra de forraje',
 }
 
 const MAX_WITHDRAWAL_DAYS = 365
@@ -178,7 +181,10 @@ function ItemForm({
   const isMedicine = category === 'MEDICINE'
   /** Herramientas, equipos e insumos veterinarios no consumibles: llevan uso. */
   const durable =
-    category === 'TOOL' || category === 'EQUIPMENT' || (category === 'VET_SUPPLY' && !!supplyType && supplyType !== 'CONSUMABLE')
+    category === 'TOOL' ||
+    category === 'EQUIPMENT' ||
+    category === 'OTHER' ||
+    (category === 'VET_SUPPLY' && !!supplyType && supplyType !== 'CONSUMABLE')
   const linked = item?.veterinaryProduct ?? null
   useEffect(() => onWide(isMedicine), [isMedicine, onWide])
 
@@ -195,6 +201,8 @@ function ItemForm({
     setCategory(next)
     if (!item) setUnit(DEFAULT_UNIT[next])
     if (next !== 'VET_SUPPLY') setSupplyType('')
+    // Un terreno u otro bien no se revisa cada tantos meses (se puede indicar igual).
+    if (!item) setReviewEvery(next === 'OTHER' ? '' : String(REVIEW_INTERVAL_DEFAULT))
   }
 
   function chooseProduct(id: string) {
@@ -345,6 +353,7 @@ function ItemForm({
             </optgroup>
             <option value="TOOL">{CATEGORY_LABELS.TOOL}</option>
             <option value="EQUIPMENT">{CATEGORY_LABELS.EQUIPMENT}</option>
+            <option value="OTHER">{CATEGORY_LABELS.OTHER}</option>
           </SelectField>
           {category === 'VET_SUPPLY' ? (
             <SelectField

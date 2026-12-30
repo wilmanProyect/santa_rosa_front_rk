@@ -22,11 +22,13 @@ import {
   Spinner,
   useToast,
 } from "@/shared/ui";
+import { formatPurchase } from "@/features/inventory/lib/inventory";
 import { salesApi } from "../api/sales.api";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { channelText, SaleStatusBadges } from "../components/SaleBadges";
 import { commissionText } from "../lib/commission";
 import {
+  DueDateDialog,
   EditSaleDialog,
   PayCommissionDialog,
   PaymentDialog,
@@ -78,7 +80,8 @@ type DialogId =
   | "edit"
   | "cancel"
   | "commission"
-  | "undo-commission";
+  | "undo-commission"
+  | "due-date";
 
 const INSTALLMENT_TONES: Record<
   InstallmentStatus,
@@ -262,10 +265,28 @@ function SaleView({ sale }: { sale: SaleDetail }) {
                         ].join(" · ")}
                       </span>
                     </>
-                  ) : sale.dueOn ? (
-                    `Fecha límite de pago: ${formatDate(sale.dueOn)}`
                   ) : (
-                    "Al contado"
+                    <>
+                      {sale.dueOn
+                        ? `Fecha prevista de pago: ${formatDate(sale.dueOn)}`
+                        : (sale.amounts?.balance ?? 0) > 0
+                          ? "Sin fecha prevista de pago"
+                          : "Al contado"}
+                      {active &&
+                        access.collect &&
+                        (sale.amounts?.balance ?? 0) > 0 && (
+                          <>
+                            {" "}
+                            <button
+                              type="button"
+                              className="link-btn small"
+                              onClick={() => setDialog("due-date")}
+                            >
+                              {sale.dueOn ? "Cambiar" : "Indicar fecha"}
+                            </button>
+                          </>
+                        )}
+                    </>
                   )
                 }
               />
@@ -614,8 +635,26 @@ function SaleView({ sale }: { sale: SaleDetail }) {
                       </td>
                       <td>
                         <span className={p.voidedAt ? "is-voided" : undefined}>
-                          {PAYMENT_METHOD_LABELS[p.method]}
+                          {p.goods ? "En especie" : PAYMENT_METHOD_LABELS[p.method]}
                         </span>
+                        {p.goods && (
+                          <ul
+                            className={`pay-goods__list small${p.voidedAt ? " is-voided" : ""}`}
+                          >
+                            {p.goods.map((g, i) => (
+                              <li key={i}>
+                                {formatPurchase(
+                                  g.purchaseQuantity,
+                                  g.purchaseUnit,
+                                  g.kgPerUnit,
+                                )}{" "}
+                                de {g.name}
+                                {g.value !== undefined &&
+                                  ` · ${formatMoney(g.value, p.currency)}`}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {(p.reference || p.notes) && (
                           <div className="muted small">
                             {[p.reference, p.notes].filter(Boolean).join(" · ")}
@@ -772,6 +811,11 @@ function SaleView({ sale }: { sale: SaleDetail }) {
       />
       <EditSaleDialog
         open={dialog === "edit"}
+        sale={sale}
+        onClose={() => setDialog(null)}
+      />
+      <DueDateDialog
+        open={dialog === "due-date"}
         sale={sale}
         onClose={() => setDialog(null)}
       />

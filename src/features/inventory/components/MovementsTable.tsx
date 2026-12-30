@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { formatMoney } from '@/features/sales'
+import { formatMoney, SALES_ROUTES } from '@/features/sales'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBs, formatDate } from '@/shared/lib/format'
 import { Badge, ConfirmDialog, Icon, useToast } from '@/shared/ui'
@@ -117,12 +117,20 @@ export function MovementsTable({
                     m.group && `Lote de manejo ${m.group.name}`,
                     m.type === 'PRODUCED' && 'Elaboración propia',
                     m.healthRecordId && 'Aplicación sanitaria (se anula borrando el registro sanitario)',
-                    m.supplier && `Proveedor: ${m.supplier}`,
-                    m.documentNumber && `Factura ${m.documentNumber}`,
+                    !m.salePayment && m.supplier && `Proveedor: ${m.supplier}`,
+                    !m.salePayment && m.documentNumber && `Factura ${m.documentNumber}`,
                     m.hasProof && 'Con comprobante',
                   ]
                     .filter(Boolean)
-                    .join(' · ') || <span className="muted">—</span>}
+                    .join(' · ') || (!m.salePayment && <span className="muted">—</span>)}
+                  {m.salePayment && (
+                    <div className="small">
+                      Pago en especie de {m.salePayment.customer}:{' '}
+                      <Link to={SALES_ROUTES.detail(m.salePayment.saleId)} title="Se anula anulando el pago">
+                        venta N.º {m.salePayment.saleNumber}, recibo N.º {m.salePayment.receiptNumber}
+                      </Link>
+                    </div>
+                  )}
                   {m.notes && <div className="muted small">{m.notes}</div>}
                   {m.createdBy && <div className="muted small">Por {m.createdBy.name}</div>}
                 </td>

@@ -57,6 +57,7 @@ import {
 import { MissingRateAlert } from "./ExchangeRate";
 import {
   emptyPaymentMeta,
+  inKindAmount,
   paymentMetaBody,
   paymentMetaProblem,
 } from "../lib/payment-meta";
@@ -222,7 +223,7 @@ export function PaymentDialog({
         sale.amounts &&
         `Saldo pendiente: ${formatMoney(sale.amounts.balance, sale.currency)}`
       }
-      size="sm"
+      size="md"
       bare
     >
       <PaymentForm sale={sale} onDone={onClose} />
@@ -255,7 +256,9 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
   /** Descuento escrito: 0 si está vacío; null si no es válido. */
   const discountValue = discount.trim() ? parseAmount(discount) : 0;
   const toPay = discountValue ? subtract(balance, discountValue) : balance;
-  const typed = parseAmount(amount);
+  /** En especie el monto es la suma de los bienes. */
+  const goodsValue = inKindAmount(meta);
+  const typed = goodsValue ?? parseAmount(amount);
   /** Lo que falta (sin el descuento) en la moneda del pago, redondeado a 2 decimales. */
   const fullAmount = !foreign
     ? toPay
@@ -266,7 +269,8 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (add.isPending) return;
-    const value = parseAmount(amount);
+    const value = goodsValue ?? parseAmount(amount);
+    const metaProblem = paymentMetaProblem(meta);
     const problem =
       foreign && rateQuery.data === null
         ? `Falta el tipo de cambio del ${formatDate(meta.paidOn)}: regístrelo o cobre en ${CURRENCY_LABELS[sale.currency].toLowerCase()}.`
@@ -274,11 +278,13 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
           ? `Escriba en el descuento ${AMOUNT_ERROR}, o déjelo vacío.`
           : discountValue >= balance
             ? `El descuento debe ser menor que el saldo (${formatMoney(balance, sale.currency)}).`
-            : value === null
-              ? `Escriba ${AMOUNT_ERROR}.`
-              : fullAmount !== null && value > fullAmount
-                ? `El pago no puede ser mayor que lo que falta (${formatMoney(fullAmount, currency)}${discountValue ? ", ya con el descuento" : ""}).`
-                : paymentMetaProblem(meta);
+            : goodsValue !== null && metaProblem
+              ? metaProblem
+              : value === null || value <= 0
+                ? `Escriba ${AMOUNT_ERROR}.`
+                : fullAmount !== null && value > fullAmount
+                  ? `${goodsValue !== null ? "Los bienes valen más" : "El pago no puede ser mayor"} que lo que falta (${formatMoney(fullAmount, currency)}${discountValue ? ", ya con el descuento" : ""}).`
+                  : metaProblem;
     setError(problem);
     if (problem || value === null || discountValue === null) return;
 
@@ -324,6 +330,7 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
             </option>
           ))}
         </SelectField>
+        {goodsValue === null && (
         <div className="field">
           <label htmlFor="payment-amount">
             Monto ({CURRENCY_SYMBOLS[currency]}) *
@@ -358,6 +365,7 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
             </small>
           )}
         </div>
+        )}
         {foreign && rateQuery.data === null && (
           <MissingRateAlert date={meta.paidOn} />
         )}
@@ -369,7 +377,7 @@ function PaymentForm({ sale, onDone }: { sale: SaleDetail; onDone(): void }) {
           value={discount}
           onChange={(e) => setDiscount(e.target.value)}
         />
-        <PaymentFields value={meta} onChange={setMeta} />
+        <PaymentFields value={meta} onChange={setMeta} currency={currency} />
         <TextAreaField
           label="Notas"
           rows={2}
@@ -478,7 +486,12 @@ function RefundForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
-        <PaymentFields value={meta} onChange={setMeta} />
+        <PaymentFields
+          value={meta}
+          onChange={setMeta}
+          currency={sale.currency}
+          allowInKind={false}
+        />
         <TextAreaField
           label="Notas"
           rows={2}
@@ -732,6 +745,102 @@ export function EditSaleDialog({
     >
       <EditSaleForm sale={sale} onDone={onClose} />
     </Dialog>
+  );
+}
+
+/**
+ * Fecha prevista de pago del saldo de una venta sin plan de pagos. Opcional: al vender muchas veces
+ * no está definida; se indica o se cambia cuando se acuerda.
+ */
+export function DueDateDialog({
+  open,
+  sale,
+  onClose,
+}: {
+  open: boolean;
+  sale: Sale;
+  onClose(): void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Fecha prevista de pago"
+      description="Cuándo se espera cobrar el saldo. Si pasa sin pagarse, la venta figura como vencida."
+      size="sm"
+      bare
+    >
+      <DueDateForm key={String(open)} sale={sale} onDone={onClose} />
+    </Dialog>
+  );
+}
+
+function DueDateForm({ sale, onDone }: { sale: Sale; onDone(): void }) {
+  const toast = useToast();
+  const update = useUpdateSale();
+  const [dueOn, setDueOn] = useState(sale.dueOn ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  function save(value: string | null) {
+    if (value && value < sale.soldOn) {
+      setError("La fecha prevista de pago no puede ser anterior a la venta.");
+      return;
+    }
+    setError(null);
+    update.mutate(
+      // Solo la fecha: lo puede cambiar quien cobra, aunque haya pasado el plazo para editar.
+      { id: sale.id, body: { dueOn: value } },
+      {
+        onSuccess: () => {
+          toast.show(value ? "Fecha prevista guardada" : "Fecha prevista quitada");
+          onDone();
+        },
+        onError: (err) => setError(getErrorMessage(err)),
+      },
+    );
+  }
+
+  return (
+    <form
+      className="dialog__form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(dueOn || null);
+      }}
+    >
+      <div className="dialog__body">
+        {error && <Alert tone="error">{error}</Alert>}
+        <TextField
+          label="Fecha prevista de pago"
+          type="date"
+          min={sale.soldOn}
+          hint="Déjela vacía si todavía no hay una fecha definida."
+          value={dueOn}
+          onChange={(e) => setDueOn(e.target.value)}
+        />
+      </div>
+      <footer className="dialog__footer">
+        {sale.dueOn && (
+          <Button
+            variant="ghost"
+            onClick={() => save(null)}
+            disabled={update.isPending}
+          >
+            Quitar fecha
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          onClick={onDone}
+          disabled={update.isPending}
+        >
+          Cancelar
+        </Button>
+        <Button type="submit" loading={update.isPending}>
+          Guardar
+        </Button>
+      </footer>
+    </form>
   );
 }
 

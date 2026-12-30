@@ -8,10 +8,11 @@ import type {
 import type { Species } from '@/features/animals'
 import type { EntityRef, PaginationParams } from '@/shared/types/api.types'
 
-export type InventoryCategory = 'FEED' | 'MEDICINE' | 'VET_SUPPLY' | 'TOOL' | 'EQUIPMENT'
+/** `OTHER`: otros bienes (terrenos, vehículos...), p. ej. recibidos como pago de una venta. */
+export type InventoryCategory = 'FEED' | 'MEDICINE' | 'VET_SUPPLY' | 'TOOL' | 'EQUIPMENT' | 'OTHER'
 /** Tipo de insumo veterinario. */
 export type VetSupplyType = 'EQUIPMENT' | 'INSTRUMENT' | 'ACCESSORY' | 'CONSUMABLE'
-export type InventoryUnit = 'KG' | 'G' | 'L' | 'ML' | 'M' | 'UNIT' | 'DOSE' | 'TABLET' | 'BAG' | 'BALE'
+export type InventoryUnit = 'KG' | 'G' | 'L' | 'ML' | 'M' | 'UNIT' | 'DOSE' | 'TABLET' | 'BAG' | 'BALE' | 'HA'
 /** Medidas de compra que se convierten a kg (medidas bolivianas). */
 export type MassMeasure = 'QUINTAL' | 'ARROBA' | 'POUND' | 'TON'
 /** Unidad en que se registró una compra. */
@@ -61,6 +62,7 @@ export const CATEGORY_LABELS: Record<InventoryCategory, string> = {
   VET_SUPPLY: 'Insumos veterinarios',
   TOOL: 'Herramientas',
   EQUIPMENT: 'Equipos',
+  OTHER: 'Otros bienes',
 }
 export const CATEGORIES = Object.keys(CATEGORY_LABELS) as InventoryCategory[]
 
@@ -95,6 +97,7 @@ export const UNIT_SHORT: Record<InventoryUnit, string> = {
   TABLET: 'comp.',
   BAG: 'bolsas',
   BALE: 'fardos',
+  HA: 'ha',
 }
 
 /** Una unidad, en singular: "precio por fardo". */
@@ -109,6 +112,7 @@ export const UNIT_SINGULAR: Record<InventoryUnit, string> = {
   TABLET: 'comprimido',
   BAG: 'bolsa',
   BALE: 'fardo',
+  HA: 'hectárea',
 }
 
 export const UNIT_LABELS: Record<InventoryUnit, string> = {
@@ -122,6 +126,7 @@ export const UNIT_LABELS: Record<InventoryUnit, string> = {
   TABLET: 'Comprimidos o bolos',
   BAG: 'Bolsas',
   BALE: 'Fardos',
+  HA: 'Hectáreas (ha)',
 }
 export const UNITS = Object.keys(UNIT_LABELS) as InventoryUnit[]
 
@@ -163,6 +168,7 @@ export const PURCHASE_UNIT_NAMES: Record<PurchaseUnit, [string, string]> = {
   TABLET: ['comprimido', 'comprimidos'],
   BAG: ['bolsa', 'bolsas'],
   BALE: ['fardo', 'fardos'],
+  HA: ['hectárea', 'hectáreas'],
   QUINTAL: ['quintal', 'quintales'],
   ARROBA: ['arroba', 'arrobas'],
   POUND: ['libra', 'libras'],
@@ -309,6 +315,8 @@ export interface InventoryBatch {
   reviewStatus: ReviewStatus | null
   /** Lote que salió de una elaboración: no se edita ni se borra como compra. */
   productionId: string | null
+  /** Recibido como pago en especie de una venta: se anula anulando el pago. */
+  salePayment: InventorySalePaymentRef | null
   movements: number
   status: InventoryBatchStatus
   createdAt: string
@@ -388,6 +396,8 @@ export interface InventoryMovement {
   productionId?: string | null
   /** Dosis de una aplicación sanitaria: vuelve al stock al borrar el registro sanitario. */
   healthRecordId?: string | null
+  /** Compra que fue un pago en especie de una venta. */
+  salePayment?: InventorySalePaymentRef | null
   supplier: string | null
   documentNumber: string | null
   currency?: InventoryCurrency | null
@@ -474,6 +484,34 @@ export interface InventoryBatchInput {
   /** Herramientas y equipos: estado (obligatorio) y responsable. */
   condition?: AssetCondition | null
   responsible?: string | null
+}
+
+/** Venta y recibo del pago en especie con que entró un lote. */
+export interface InventorySalePaymentRef {
+  paymentId: string
+  saleId: string
+  saleNumber: number
+  receiptNumber: number
+  customer: string
+}
+
+/**
+ * Un bien que entrega un cliente como pago de una venta: un artículo del inventario (`itemId`) o uno
+ * nuevo (`item`), que se crea al registrar el pago. Entra al inventario al valor acordado.
+ */
+export interface PaymentGoodInput {
+  itemId?: string
+  item?: InventoryItemInput
+  purchaseQuantity: number
+  purchaseUnit?: PurchaseUnit
+  kgPerUnit?: number | null
+  /** Valor acordado, en la moneda del pago. */
+  value: number
+  expiresOn?: string | null
+  batchNumber?: string | null
+  condition?: AssetCondition | null
+  responsible?: string | null
+  notes?: string | null
 }
 
 /** Cambio de estado o responsable de un ingreso de herramientas o equipos. */

@@ -31,7 +31,7 @@ const PAGE_SIZE = 20
 type CategoryTab = InventoryCategory | 'ALL'
 
 /** Pestañas con herramientas o equipos: se filtran por estado. */
-const ASSET_TABS: ReadonlySet<CategoryTab> = new Set(['VET_SUPPLY', 'TOOL', 'EQUIPMENT'])
+const ASSET_TABS: ReadonlySet<CategoryTab> = new Set(['VET_SUPPLY', 'TOOL', 'EQUIPMENT', 'OTHER'])
 
 /** Descripción de cada rubro en su página. */
 const CATEGORY_DESCRIPTIONS: Record<InventoryCategory, string> = {
@@ -40,6 +40,7 @@ const CATEGORY_DESCRIPTIONS: Record<InventoryCategory, string> = {
   VET_SUPPLY: 'Jeringas, agujas, guantes y demás insumos veterinarios, consumibles y durables.',
   TOOL: 'Herramientas: estado, responsable, fotos y revisión periódica.',
   EQUIPMENT: 'Equipos: estado, responsable, n.º de serie, fotos y revisión periódica.',
+  OTHER: 'Terrenos, vehículos y demás bienes, por ejemplo los recibidos como pago de una venta.',
 }
 
 /**

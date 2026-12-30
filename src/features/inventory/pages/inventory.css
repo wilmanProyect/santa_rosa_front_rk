@@ -186,3 +186,73 @@
     margin-top: 28px;
   }
 }
+
+/* Pago en especie: bienes que entrega el cliente */
+.pay-goods {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+.pay-goods__head {
+  display: grid;
+  gap: 2px;
+}
+.pay-goods__item {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.pay-goods__item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pay-goods__item-head > :first-child {
+  flex: 1;
+}
+.pay-goods__chosen {
+  display: grid;
+  gap: 2px;
+}
+.pay-goods__search {
+  display: grid;
+  gap: 8px;
+}
+.pay-goods__results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pay-goods__results li + li {
+  border-top: 1px solid var(--color-border);
+}
+.pay-goods__results button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--color-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pay-goods__results button:hover {
+  background: var(--color-primary-soft);
+}
+.pay-goods__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

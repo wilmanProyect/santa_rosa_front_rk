@@ -1,13 +1,37 @@
 import { useRef, useState } from 'react'
 import { getErrorMessage } from '@/shared/api/api-error'
 import { formatBytes, todayIso } from '@/shared/lib/format'
+import { PaymentGoodsFields } from '@/features/inventory/components/PaymentGoodsFields'
 import { Button, SelectField, TextField } from '@/shared/ui'
 import { salesApi } from '../api/sales.api'
-import { proofRequired, type PaymentMeta } from '../lib/payment-meta'
-import { PAYMENT_METHOD_LABELS, PROOF_MAX_BYTES, type PaymentMethod, type PaymentProof } from '../types/sales.types'
+import { formatMoney } from '../lib/sale-money'
+import { proofRequired, usesReference, type PaymentMeta } from '../lib/payment-meta'
+import {
+  PAYMENT_METHOD_LABELS,
+  PROOF_MAX_BYTES,
+  type Currency,
+  type PaymentMethod,
+  type PaymentProof,
+} from '../types/sales.types'
 
-/** Forma, fecha, referencia y comprobante de un pago (Nueva venta, Registrar pago, Devolver dinero). */
-export function PaymentFields({ value, onChange }: { value: PaymentMeta; onChange(value: PaymentMeta): void }) {
+/**
+ * Forma, fecha, referencia y comprobante de un pago (Nueva venta, Registrar pago, Devolver dinero).
+ * En especie, los productos o bienes que entrega el cliente (entran al inventario).
+ */
+export function PaymentFields({
+  value,
+  onChange,
+  currency,
+  allowInKind = true,
+}: {
+  value: PaymentMeta
+  onChange(value: PaymentMeta): void
+  /** Moneda del pago: la del valor de los bienes. */
+  currency: Currency
+  /** La devolución de dinero no puede ser en especie. */
+  allowInKind?: boolean
+}) {
+  const methods = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).filter((m) => allowInKind || m !== 'IN_KIND')
   return (
     <>
       <SelectField
@@ -15,7 +39,7 @@ export function PaymentFields({ value, onChange }: { value: PaymentMeta; onChang
         value={value.method}
         onChange={(e) => onChange({ ...value, method: e.target.value as PaymentMethod })}
       >
-        {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+        {methods.map((m) => (
           <option key={m} value={m}>
             {PAYMENT_METHOD_LABELS[m]}
           </option>
@@ -29,7 +53,14 @@ export function PaymentFields({ value, onChange }: { value: PaymentMeta; onChang
         value={value.paidOn}
         onChange={(e) => onChange({ ...value, paidOn: e.target.value })}
       />
-      {value.method !== 'CASH' && (
+      {value.method === 'IN_KIND' && (
+        <PaymentGoodsFields
+          value={value.goods}
+          onChange={(goods) => onChange({ ...value, goods })}
+          formatValue={(amount) => formatMoney(amount, currency)}
+        />
+      )}
+      {usesReference(value.method) && (
         <>
           <TextField
             label="Referencia"

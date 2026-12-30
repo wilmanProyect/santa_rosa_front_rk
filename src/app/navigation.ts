@@ -194,6 +194,7 @@ export const NAVIGATION: NavItem[] = [
       ['VET_SUPPLY', 'flask', 'Jeringas, agujas, guantes y demás insumos veterinarios.'],
       ['TOOL', 'wrench', 'Herramientas: estado, responsable y revisiones.'],
       ['EQUIPMENT', 'scale', 'Equipos: estado, responsable, n.º de serie y revisiones.'],
+      ['OTHER', 'layers', 'Terrenos, vehículos y demás bienes, p. ej. recibidos como pago.'],
     ] as const
   ).map(
     ([category, icon, description]): NavItem => ({
